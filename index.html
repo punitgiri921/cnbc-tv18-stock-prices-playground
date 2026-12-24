@@ -413,9 +413,9 @@
         like: 'Separate warning lights in a car (low fuel, low oil), all wired to one dashboard the driver watches.',
         guide: 'art-07'
       }),
-      N('installE', 0, 10, 'decision', 'Run pip install -e . ?', 'optional', null, {
+      N('installE', 0, 10, 'decision', 'Run pip install -e . ?', 'optional · any time after file #6', null, {
         tip: 'Optional: a shortcut so the package can be imported from anywhere.',
-        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.',
+        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.<br><br>pip reads <code>pyproject.toml</code> to learn the name and where the code lives, and the shortcut points to the package folder. So it can be run any time after <code>__init__.py</code> (file #6) exists. It sits after file #7 only because that\'s where your project is today. Files added later are picked up automatically, with no need to run it again.',
         yes: 'A shortcut (.pth file) is added; your code edits work straight away.',
         no: 'Nothing changes; pytest still finds src\\ through pyproject.toml.',
         like: 'A desktop shortcut to a folder, instead of a photocopy of it.',
@@ -601,7 +601,7 @@
         python: true,
         what: 'Python couldn\'t find our package, so none of our code ran, not even the logger. That\'s why this isn\'t one of our errors: it happens before our code starts.',
         makes: ['A traceback on screen', 'Exit code 1'],
-        fix: 'Run from the project folder with the .venv Python, or run <code>pip install -e .</code> once.',
+        fix: 'Run <code>pip install -e .</code> once, using the .venv Python. Just running from the project folder isn\'t enough: the package sits inside <code>src\\</code>, and Python doesn\'t look there by itself.',
         like: 'The book isn\'t on any of your shelves, so you can\'t open it.',
         page: true
       }),
@@ -948,7 +948,7 @@
     step('start', { note: 'You typed the command. Python starts.', log: ['> python -m moneycontrol_automation.main --scenario all'] });
     if (id === 'noPackage') {
       step('find', { branch: 'No', tone: 'error', note: 'Python searched every folder on its list (sys.path), but src\\ wasn\'t on it.' });
-      step('e_mod', { tone: 'error', key: true, end: 'stopped', note: 'Stopped before any of our code ran. Fix: run from the project folder with the .venv Python, or run pip install -e . once.', log: ['Traceback (most recent call last):', '  …', "ModuleNotFoundError: No module named 'moneycontrol_automation'"] });
+      step('e_mod', { tone: 'error', key: true, end: 'stopped', note: 'Stopped before any of our code ran. Fix: run pip install -e . once, using the .venv Python. Python doesn\'t look inside src\\ by itself.', log: ['Traceback (most recent call last):', '  …', "ModuleNotFoundError: No module named 'moneycontrol_automation'"] });
       return S;
     }
     step('find', { branch: 'Yes', note: 'Found src\\moneycontrol_automation\\, with __init__.py inside.' });
