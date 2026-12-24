@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Automation Playground</title>
+<meta name="description" content="Step through how the stock automation project is set up and how a run works. Click any box, diamond or arrow to see what it does.">
+<style>
+  :root {
+    color-scheme: dark;
+    --l: 16;  /* background lightness, changed by the slider */
+    --bg: hsl(216 6% calc(var(--l) * 1%));
+    --panel: hsl(216 6% calc((var(--l) + 3.5) * 1%));
+    --box: hsl(216 6% calc((var(--l) + 6.5) * 1%));
+    --box-visited: hsl(216 8% calc((var(--l) + 10) * 1%));
+    --box-active: hsl(216 14% calc(min(var(--l) + 16, 39) * 1%));
+    --line: hsl(216 6% calc((var(--l) + 12) * 1%));
+    --edge: hsl(216 6% calc((var(--l) + 35) * 1%));
+    --deep: hsl(216 6% calc((var(--l) - 1.5) * 1%));
+    --err-fill: hsl(5 20% calc((var(--l) + 6) * 1%));
+    --err-active: hsl(5 30% calc((var(--l) + 14) * 1%));
+    --new-row: hsl(140 14% calc((var(--l) + 8) * 1%));
+    --text: #e4e3df;
+    --soft: hsl(48 5% calc(min(86, var(--l) + 62) * 1%));
+    --muted: hsl(45 3% calc(min(82, max(var(--l) + 49, var(--l) * 2 + 29)) * 1%));
+    /* Accents keep their usual shade, and brighten only when the slider makes the background light enough to need it */
+    --blue: hsl(206.25 40% calc(max(68.63, var(--l) + 51.9) * 1%));
+    --red: hsl(4.86 49.33% calc(max(70.59, var(--l) + 55.4) * 1%));
+    --amber: hsl(40.85 53.41% calc(max(65.49, var(--l) + 45.1) * 1%));
+    --green: hsl(137.14 29.34% calc(max(67.25, var(--l) + 42.4) * 1%));
+    --violet: #a7a3cc;
+  }
+  /* Light mode: soft warm "paper" gray, never pure white. The slider still works (left = darker). */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --lb: calc(88 + (var(--l) - 16) * 0.5);
+    --bg: hsl(40 8% calc(var(--lb) * 1%));
+    --panel: hsl(40 10% calc((var(--lb) + 2.5) * 1%));
+    --box: hsl(40 12% calc((var(--lb) + 4.5) * 1%));
+    --box-visited: hsl(210 18% calc((var(--lb) - 1) * 1%));
+    --box-active: hsl(210 34% calc((var(--lb) - 7) * 1%));
+    --line: hsl(40 6% calc((var(--lb) - 18) * 1%));
+    --edge: hsl(40 5% calc((var(--lb) - 40) * 1%));
+    --deep: hsl(40 8% calc((var(--lb) - 1.5) * 1%));
+    --err-fill: hsl(5 45% calc((var(--lb) + 1) * 1%));
+    --err-active: hsl(5 52% calc((var(--lb) - 7) * 1%));
+    --new-row: hsl(140 28% calc((var(--lb) - 3) * 1%));
+    --text: #2a2926; --soft: #46443f; --muted: #5c5952;
+    --blue: #2d5876; --violet: #534e8c; --green: #2b6340; --amber: #6e4f0e; --red: #933b33;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .92em; background: var(--deep); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--text); }
+
+  header.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { margin: 0; color: var(--soft); max-width: 78ch; }
+  .bgc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 230px; font-size: 12.5px; }
+  .bgc-row { display: flex; justify-content: space-between; color: var(--soft); font-weight: 600; }
+  .bgc input { width: 100%; accent-color: var(--blue); margin: 6px 0 2px; cursor: pointer; }
+  .bgc-scale { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11.5px; }
+  .mini-btn { background: none; border: 1px solid var(--line); color: var(--soft); border-radius: 5px; padding: 0 8px; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--blue); color: var(--text); }
+  .mode-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--soft); font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { background: none; border: 0; color: var(--muted); padding: 2px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--box-active); color: var(--text); font-weight: 700; }
+
+  .tabs { display: flex; gap: 6px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .tab { background: none; border: 1px solid transparent; border-bottom: none; color: var(--muted); padding: 9px 16px; border-radius: 9px 9px 0 0; font: inherit; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--panel); color: var(--text); border-color: var(--line); }
+  .toolbar { background: var(--panel); border: 1px solid var(--line); border-top: none; border-radius: 0 0 10px 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: 10px 18px; align-items: center; }
+  .scn label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; }
+  select { background: var(--deep); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font: inherit; min-width: 280px; max-width: 100%; }
+  .scn-desc { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+  .ctrls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .btn { background: var(--box); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--blue); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { border-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .speed { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .speed input { width: 90px; accent-color: var(--blue); cursor: pointer; }
+  .progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .bar { flex: 1; height: 6px; background: var(--deep); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  .bar > div { height: 100%; width: 0; background: var(--green); transition: width .2s; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin: 10px 2px; align-items: center; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--c); background: var(--box); }
+  .legend .lg-planned::before { border-style: dashed; background: var(--panel); }
+  .legend .lg-error::before { background: var(--err-fill); }
+  .legend .hint { margin-left: auto; }
+  .legend .hint::before { display: none; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-areas: "flow side" "panels side"; gap: 14px; align-items: start; }
+  .flow-wrap { grid-area: flow; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; height: 64vh; min-height: 420px; overflow: auto; }
+  .flow-wrap svg { display: block; width: 100%; min-width: 660px; max-width: 900px; height: auto; margin: 0 auto; }
+  .side { grid-area: side; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .now { border-left: 4px solid var(--blue); }
+  .now.t-error { border-left-color: var(--red); }
+  .now.t-warn { border-left-color: var(--amber); }
+  .now.t-done { border-left-color: var(--green); }
+  .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .now-t { margin-top: 4px; }
+  .now-stock { margin-top: 6px; font-size: 12.5px; color: var(--soft); }
+  .detail h2 { font-size: 17px; margin: 4px 0 8px; line-height: 1.3; }
+  .chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); margin: 0 6px 8px 0; }
+  .detail p { margin: 0 0 10px; color: var(--soft); }
+  .facts { margin: 0; }
+  .facts dt { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin-top: 10px; }
+  .facts dd { margin: 3px 0 0; color: var(--soft); }
+  .facts ul { margin: 0; padding-left: 18px; }
+  .like { margin-top: 12px; background: var(--box); border-radius: 8px; padding: 9px 12px; color: var(--soft); font-size: 13.5px; }
+  .like b { color: var(--text); }
+  .branches { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .branches .btn { text-align: left; }
+  .links { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .links a { color: var(--blue); font-size: 13px; }
+
+  .panels { grid-area: panels; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  .panel h3 { margin: 0 0 8px; font-size: 13.5px; display: flex; justify-content: space-between; gap: 8px; }
+  .panel h3 small { color: var(--muted); font-weight: 500; }
+  .console { background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; height: 250px; overflow: auto; font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace; color: var(--soft); white-space: pre-wrap; word-break: break-word; }
+  .console .c-cmd { color: var(--blue); }
+  .console .c-err { color: var(--red); }
+  .console .c-warn { color: var(--amber); }
+  .console .c-new { background: var(--box); }
+  .p2 { height: 272px; overflow: auto; }
+  .sheet { margin-bottom: 10px; }
+  .sheet-h { font-size: 12px; font-weight: 700; color: var(--soft); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .sheet-h span { color: var(--muted); font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 4px 7px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; background: var(--deep); }
+  tr.new td { background: var(--new-row); }
+  .empty { color: var(--muted); font-size: 12px; font-style: italic; padding: 3px 0; }
+  .wb-warn { background: var(--err-fill); border: 1px solid var(--red); border-radius: 7px; padding: 6px 9px; font-size: 12.5px; margin-bottom: 8px; }
+  .tree { list-style: none; margin: 0; padding: 0; font: 12.5px/1.75 Consolas, "Cascadia Mono", monospace; color: var(--soft); }
+  .tree li { white-space: pre; }
+  .tree .new { color: var(--green); font-weight: 700; }
+  .tree .tag { color: var(--muted); font-family: system-ui, sans-serif; font-size: 11px; margin-left: 8px; }
+  .tree .ghost { color: var(--muted); opacity: .55; }
+  .tree .outside { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
+
+  /* ---------- Flowchart ---------- */
+  .node { cursor: pointer; outline: none; }
+  .node .shape { fill: var(--box); stroke: var(--c, var(--edge)); stroke-width: 1.6; transition: fill .2s; }
+  .node.st-built { --c: var(--green); }
+  .node.st-next { --c: var(--amber); }
+  .node.st-planned { --c: var(--muted); }
+  .node.st-concept { --c: var(--blue); }
+  .node.st-planned .shape { stroke-dasharray: 5 4; fill: var(--panel); }
+  .node.type-error { --c: var(--red); }
+  .node.type-error .shape { fill: var(--err-fill); stroke-dasharray: none; }
+  .node.visited .shape { fill: var(--box-visited); }
+  .node.type-error.visited .shape { fill: var(--err-fill); stroke-width: 2.4; }
+  .node.active .shape { fill: var(--box-active); stroke-width: 3.4; stroke-dasharray: none; }
+  .node.type-error.active .shape { fill: var(--err-active); }
+  .node.selected .shape { stroke: var(--text); stroke-width: 3.4; }
+  .node:hover .shape { stroke-width: 2.8; }
+  .node:focus-visible .shape { stroke: var(--text); stroke-width: 3.4; }
+  .node text { pointer-events: none; }
+  .node.visited .sub, .node.type-error .sub { fill: var(--soft); }
+  .node.active .sub { fill: var(--text); }
+  .lbl { fill: var(--text); font: 600 13px system-ui, "Segoe UI", sans-serif; }
+  .dlbl { fill: var(--text); font: 600 12px system-ui, "Segoe UI", sans-serif; }
+  .sub { fill: var(--muted); font: 11px system-ui, "Segoe UI", sans-serif; }
+  .edge { fill: none; stroke: var(--edge); stroke-width: 1.6; marker-end: url(#m-norm); }
+  .edge.visited { stroke: var(--soft); stroke-width: 2; marker-end: url(#m-vis); }
+  .edge.active { stroke: var(--blue); stroke-width: 3.2; marker-end: url(#m-act); }
+  .edge.active.err { stroke: var(--red); marker-end: url(#m-err); }
+  .edge.selected { stroke: var(--text); stroke-width: 3; marker-end: url(#m-sel); }
+  .edge-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; pointer-events: stroke; }
+  .elbl { fill: var(--muted); font: 600 11px system-ui, sans-serif; pointer-events: none; }
+  .caption { fill: var(--muted); font: 700 11px system-ui, sans-serif; letter-spacing: .08em; }
+  .frame { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 6 5; }
+  .frame-h { fill: var(--soft); font: 600 12px system-ui, sans-serif; }
+  .frame-h .cur { fill: var(--blue); font-weight: 800; }
+  .frame-i { fill: var(--blue); font: 600 11.5px system-ui, sans-serif; cursor: pointer; text-decoration: underline; }
+
+  .tip { position: fixed; z-index: 20; max-width: 290px; background: var(--deep); border: 1px solid var(--line); color: var(--text); border-radius: 7px; padding: 6px 9px; font-size: 12.5px; pointer-events: none; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 12.5px; max-width: 120ch; }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; grid-template-areas: "flow" "side" "panels"; }
+    .side { position: static; max-height: none; }
+  }
+  @media (max-width: 720px) {
+    .panels { grid-template-columns: 1fr; }
+    .toolbar { grid-template-columns: 1fr; }
+    .ctrls { justify-content: flex-start; }
+    .legend .hint { margin-left: 0; }
+  }
+</style>
+<script>try{var d=document.documentElement,t=localStorage.getItem('stockGuide.theme');if(t!=='light')t='dark';d.setAttribute('data-theme',t);var v=localStorage.getItem(t==='light'?'stockGuide.bgLightness.light':'stockGuide.bgLightness');if(v!==null&&v>=10&&v<=26)d.style.setProperty('--l',v);}catch(e){}</script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Stock Automation Playground</h1>
+      <p class="lead">See how the project is set up and how one run works, step by step. Press <b>Next step</b>, or click any box, diamond or arrow to see what it does. Pick a scenario to watch an error happen at the exact moment it would.</p>
+    </div>
+    <div class="bgc" role="group" aria-label="Display settings">
+      <div class="mode-row">
+        <span id="mode-label">Mode</span>
+        <div class="seg" role="group" aria-labelledby="mode-label">
+          <button type="button" data-mode="dark" aria-pressed="true">☾ Dark</button>
+          <button type="button" data-mode="light" aria-pressed="false">☀ Light</button>
+        </div>
+      </div>
+      <div class="bgc-row"><label for="bg-slider">Background darkness</label><span id="bg-val">Default</span></div>
+      <input type="range" id="bg-slider" min="10" max="26" step="1" value="16" aria-describedby="bg-val">
+      <div class="bgc-scale"><span>Darker</span><button type="button" id="bg-reset" class="mini-btn">Reset</button><span>Lighter</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Playground parts">
+    <button class="tab" role="tab" id="tab-setup" data-tab="setup" aria-selected="true">1 · Setting up the project</button>
+    <button class="tab" role="tab" id="tab-run" data-tab="run" aria-selected="false">2 · Running the project</button>
+  </nav>
+
+  <section class="toolbar" aria-label="Controls">
+    <div class="scn">
+      <label for="scenario">Scenario</label>
+      <select id="scenario"></select>
+      <p class="scn-desc" id="scn-desc"></p>
+    </div>
+    <div class="ctrls">
+      <button type="button" class="btn" id="btn-reset" title="Back to the start (Home)">⟲ Reset</button>
+      <button type="button" class="btn" id="btn-back" title="Previous step (←)">◀ Back</button>
+      <button type="button" class="btn primary" id="btn-next" title="Next step (→)">Next step ▶</button>
+      <button type="button" class="btn" id="btn-auto" title="Play / pause (Space)">▶ Run automatically</button>
+      <button type="button" class="btn" id="btn-key" title="Jump to the moment this scenario is about">⚑ Jump to the key moment</button>
+      <label class="speed">Speed <input type="range" id="speed" min="200" max="2000" step="100" value="1100" aria-label="Speed"></label>
+    </div>
+    <div class="progress"><span id="prog-text">Step 1 of 1</span><div class="bar"><div id="prog-bar"></div></div></div>
+  </section>
+
+  <div class="legend" aria-label="Legend">
+    <span style="--c: var(--green)">Built ✓</span>
+    <span style="--c: var(--amber)">Next to build</span>
+    <span class="lg-planned" style="--c: var(--muted)">Planned (not built yet)</span>
+    <span style="--c: var(--blue)">How Python works</span>
+    <span class="lg-error" style="--c: var(--red)">Error</span>
+    <span class="hint">Keys: → next · ← back · Space play/pause</span>
+  </div>
+
+  <main class="layout">
+    <div class="flow-wrap" id="flow-wrap"><svg id="flow" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flowchart"></svg></div>
+
+    <aside class="side">
+      <div class="card now" id="now" aria-live="polite">
+        <div class="eyebrow" id="now-h">Right now</div>
+        <div class="now-t" id="now-t"></div>
+        <div class="now-stock" id="now-stock"></div>
+      </div>
+      <div class="card detail" id="detail"></div>
+    </aside>
+
+    <section class="panels">
+      <div class="panel"><h3><span id="p1-title">Console</span><small>simulated</small></h3><pre class="console" id="console"></pre></div>
+      <div class="panel"><h3><span id="p2-title">Workbook</span><small>simulated</small></h3><div class="p2" id="panel2"></div></div>
+    </section>
+  </main>
+
+  <footer>
+    <p><b>Simulation only.</b> Nothing real is opened, read, installed or saved. Prices are example values from the project's discovery notes (NSE close on 18 Dec 2026), and the targets and alert lines are made-up examples. BUY / SELL / HOLD are rule-based examples, not financial advice.</p>
+    <p>Boxes marked <b>Planned</b> describe files that don't exist yet. Their details may change when they're built, one file at a time. This is a personal learning project, not affiliated with CNBC-TV18 or Moneycontrol.</p>
+  </footer>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ======================= Geometry ======================= */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var RECT_W = 240, RECT_H = 48, TERM_H = 44, DIA_W = 230, DIA_H = 64;
+  var ROW = 86, TOP = 76, COLX = [330, 650], VBW = 880;
+  function yOf(r) { return TOP + r * ROW; }
+
+  /* ======================= Helpers ======================= */
+  function N(id, col, row, type, label, sub, art, info) {
+    return { id: id, col: col, row: row, type: type, label: label, sub: sub, art: art, info: info || {} };
+  }
+  function E(from, to, route, label, info, opts) {
+    var e = { from: from, to: to, route: route, label: label, info: info };
+    if (opts) { for (var k in opts) { e[k] = opts[k]; } }
+    return e;
+  }
+  function statusOf(n) {
+    if (n.status) { return n.status; }
+    if (n.art == null) { return 'concept'; }
+    if (n.art <= 7) { return 'built'; }
+    if (n.art === 8) { return 'next'; }
+    return 'planned';
+  }
+  function el(name, attrs) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+    return e;
+  }
+  function svgText(x, y, str, cls, anchor) {
+    var t = el('text', { x: x, y: y, 'class': cls, 'text-anchor': anchor || 'middle' });
+    t.textContent = str;
+    return t;
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var IS_LOCAL = location.protocol === 'file:';
+
+  /* ======================= Example data ======================= */
+  var STOCKS = [
+    { key: 'REL', company: 'Reliance Industries', ticker: 'RELIANCE', isin: 'INE002A01018', price: '1246.00', change: '▲+2.00 (0.16%)', target: '1300.00', decision: 'BUY', dir: 'below', limit: '1200.00' },
+    { key: 'TCS', company: 'TCS', ticker: 'TCS', isin: 'INE467B01029', price: '2540.00', change: '▲+45.00 (1.80%)', target: '2500.00', decision: 'SELL', dir: 'above', limit: '2600.00' },
+    { key: 'HDFC', company: 'HDFC Bank', ticker: 'HDFCBANK', isin: 'INE040A01034', price: '876.45', change: '▼-1.05 (-0.12%)', target: '876.45', decision: 'HOLD', dir: 'below', limit: '880.00' }
+  ];
+
+  /* ===================================================================
+     TAB 1: SETTING UP THE PROJECT
+     =================================================================== */
+  var SETUP = {
+    title: 'Setting up the project',
+    p1: 'What you type', p2: 'Project folder',
+    captions: [['START', 0], ['TOOLBOX', 1], ['RESEARCH', 5], ['PROJECT FILES', 6], ['OPTIONAL', 10], ["WHAT'S NEXT", 12]],
+    frames: [],
+    nodes: [
+      N('sys', 0, 0, 'term', 'Python 3.13 on your computer', 'shared by every project', null, {
+        tip: 'The main Python on Windows, shared by everyone.',
+        what: 'The main Python installed on Windows. We don\'t install this project\'s libraries here, so other projects are never affected.',
+        like: 'The shared kitchen of a house: everyone uses it, so you don\'t fill it with your own stuff.'
+      }),
+      N('venv', 0, 1, 'step', 'Create the toolbox: .venv', '.venv · file #2', 2, {
+        tip: 'A private copy of Python just for this project.',
+        what: 'Makes a private copy of Python just for this project. Libraries installed here can\'t clash with other projects, and the folder can be deleted and rebuilt at any time.',
+        reads: ['Command: <code>python -m venv .venv</code>'],
+        makes: ['<code>.venv\\Scripts\\python.exe</code>', '<code>.venv\\Lib\\site-packages\\</code> (empty for now)'],
+        like: 'Your own toolbox, separate from the shared kitchen drawer.',
+        guide: 'art-02', page: true
+      }),
+      N('req', 0, 2, 'step', 'requirements.txt: shopping list', 'requirements.txt · file #2', 2, {
+        tip: 'The exact libraries and versions the project needs.',
+        what: 'Lists the exact libraries and versions this project needs, so the toolbox can be rebuilt the same way on any computer.',
+        makes: ['<code>playwright==1.49.1</code> (drives the browser)', '<code>openpyxl==3.1.5</code> (reads and writes Excel)', '<code>pytest==8.3.4</code> (runs tests)'],
+        like: 'A shopping list with exact brands, so everyone buys the same thing.',
+        guide: 'art-02'
+      }),
+      N('pipR', 0, 3, 'step', 'pip install -r requirements.txt', 'fills .venv · file #2', 2, {
+        tip: 'Installs the libraries into .venv. Done once.',
+        what: 'Reads the shopping list and installs each library into <code>.venv\\Lib\\site-packages</code>. You do this <b>once</b>: the libraries stay there until you uninstall them.',
+        reads: ['requirements.txt'],
+        makes: ['playwright, openpyxl and pytest (plus their helpers) in site-packages'],
+        like: '<b>Installing</b> is buying the book and putting it on your shelf, once. <b>Importing</b>, later, is taking it off the shelf each time you read.',
+        guide: 'art-02', page: true
+      }),
+      N('chromium', 0, 4, 'step', 'playwright install chromium', 'downloads the browser · file #2', 2, {
+        tip: 'Downloads the browser that Playwright controls.',
+        what: 'Playwright is only the remote control. This command downloads the browser it controls (Chromium). It\'s stored in your user folder, not inside .venv.',
+        makes: ['<code>AppData\\Local\\ms-playwright\\chromium-…</code>'],
+        like: 'Buying the TV for the remote control you already have.',
+        guide: 'art-02'
+      }),
+      N('site', 0, 5, 'decision', 'Discovery: does the site\nallow automated reading?', 'moneycontrol_discovery.md · file #3', 3, {
+        tip: 'Before writing code, test which website lets us read prices.',
+        what: 'Before writing any scraping code, 8 websites were tested with a real automated browser, never bypassing a block or solving a CAPTCHA.',
+        makes: ['Moneycontrol: Access Denied', 'Google Finance: CAPTCHA page', 'Groww, Screener.in: 403 Forbidden', 'NSE India: protocol error', 'Yahoo Finance, Economic Times: kept as backups', '<b>CNBC-TV18: selected ✓</b> (clean selectors, NSE tab, ticker + ISIN)'],
+        yes: 'This site works: record the findings and start the project files.',
+        no: 'Blocked: respect it and try the next site.',
+        like: 'Visiting shops to check which one lets you read the price tags, before planning your route.',
+        guide: 'art-03'
+      }),
+      N('blocked', 1, 5, 'step', 'Blocked → try the next site', 'never bypass a block', 3, {
+        tip: 'Respect the block and test the next candidate.',
+        what: 'If a site blocks automated browsers, we respect that and test the next one. That\'s why the project is called "MoneyControl" but reads its prices from CNBC-TV18.',
+        like: 'A shop says "no photos": you don\'t sneak one, you go to the next shop.',
+        guide: 'art-03'
+      }),
+      N('pyproject', 0, 6, 'step', 'pyproject.toml: ID card', 'pyproject.toml · file #4', 4, {
+        tip: 'Says what the package is called and where its code lives.',
+        what: 'Says what the package is called, its version, that the code lives in <code>src\\</code>, and where pytest finds the tests. It does <b>not</b> list the libraries: requirements.txt does that.',
+        makes: ['name: <code>moneycontrol-automation</code>, version 0.1.0', 'code lives in <code>src\\</code>', 'pytest: <code>pythonpath = ["src"]</code>, so tests can find the package'],
+        like: 'An ID card: name, version, and the address where the code lives.',
+        guide: 'art-04', page: true
+      }),
+      N('config', 0, 7, 'step', 'config/config.json: settings', 'config.json · file #5', 5, {
+        tip: 'All technical settings in one place.',
+        what: 'All technical settings in one place: the 3 stocks and their page links, the selectors (where each value sits on the page), timings and file paths. If the website changes, you edit a setting, not the code.',
+        makes: ['3 stocks: Reliance Industries, TCS, HDFC Bank', '5 selectors, e.g. <code>span.stock_price</code>', '10-second intervals, headless browser'],
+        like: 'A TV\'s settings menu: change the picture without opening the TV.',
+        guide: 'art-05'
+      }),
+      N('init', 0, 8, 'step', '__init__.py: label on the door', '__init__.py · file #6', 6, {
+        tip: 'Marks the folder as a package. Kept tiny.',
+        what: 'Marks <code>src\\moneycontrol_automation\\</code> as a package, so it can be imported. It runs every time a program starts and imports the package, so it\'s kept tiny: just the version number.',
+        makes: ['<code>__version__ = "0.1.0"</code>', '<code>__all__</code>: the "menu" of public names'],
+        like: 'The label on a door: "this room is a package, version 0.1.0". Short, so it\'s read in a second.',
+        guide: 'art-06', page: true
+      }),
+      N('exc', 0, 9, 'step', 'exceptions.py: warning lights', 'exceptions.py · file #7', 7, {
+        tip: '11 named errors with one parent.',
+        what: 'Defines 11 named errors, all children of one parent, <code>StockAutomationError</code>. The program can catch every <em>expected</em> problem with one line, while real bugs still stop it.',
+        makes: ['ConfigError, PriceParseError, BrowserError', 'ScrapeError → PageLoadError, ElementNotFoundError, StockVerificationError', 'ExcelError → TargetsFileError, WorkbookLockedError'],
+        like: 'Separate warning lights in a car (low fuel, low oil), all wired to one dashboard the driver watches.',
+        guide: 'art-07'
+      }),
+      N('installE', 0, 10, 'decision', 'Run pip install -e . ?', 'optional', null, {
+        tip: 'Optional: a shortcut so the package can be imported from anywhere.',
+        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.',
+        yes: 'A shortcut (.pth file) is added; your code edits work straight away.',
+        no: 'Nothing changes; pytest still finds src\\ through pyproject.toml.',
+        like: 'A desktop shortcut to a folder, instead of a photocopy of it.',
+        page: true
+      }),
+      N('yesE', 0, 11, 'step', 'Shortcut added to site-packages', '__editable__ … .pth', null, {
+        tip: 'site-packages now points to src\\.',
+        what: 'site-packages now holds a small text file ending in <code>.pth</code> that points to <code>src\\</code>. Python reads it at startup. Nothing is copied, so your edits take effect immediately.',
+        makes: ['<code>__editable__.moneycontrol_automation-0.1.0.pth</code>'],
+        like: 'A desktop shortcut: open it and you\'re in the real folder.',
+        page: true
+      }),
+      N('noE', 1, 10, 'step', 'Not yet (your setup now)', 'pytest uses pythonpath = ["src"]', null, {
+        tip: 'You haven\'t run it, and that\'s fine for now.',
+        what: 'You haven\'t run it, and that\'s fine for now: pytest already finds <code>src\\</code> through pyproject.toml. You\'ll want it once <code>main.py</code> (file #26) exists.',
+        page: true
+      }),
+      N('next', 0, 12, 'step', 'Next: logger.py', 'logger.py · file #8', 8, {
+        tip: 'The next file to build: the program\'s diary.',
+        what: 'The next file in the one-at-a-time gate. It gives the program a diary: lines on the screen, and the same lines with dates and times in <code>logs\\automation.log</code>.',
+        like: 'A diary: it writes down what happened and when, so you can check later.',
+        guide: 'sec-roadmap'
+      }),
+      N('planned', 0, 13, 'term', 'Files #9 – #28', '20 files to go, one at a time', 9, {
+        tip: 'The rest of the roadmap.',
+        what: 'config_loader, price_parser, browser, scraper, the targets file, the Excel handler, notifications, the three scenarios, main.py, tests and the README. Each one is built, checked, explained and quizzed, one at a time.',
+        guide: 'sec-roadmap'
+      })
+    ],
+    edges: [
+      E('sys', 'venv', 'down', null, 'Instead of installing libraries into the shared Python, the project gets its own private one.'),
+      E('venv', 'req', 'down', null, 'The toolbox is empty. Next, write the list of what goes in it.'),
+      E('req', 'pipR', 'down', null, 'pip reads the shopping list and installs everything on it.'),
+      E('pipR', 'chromium', 'down', null, 'Playwright (the remote control) is installed. Now download the browser it controls.'),
+      E('chromium', 'site', 'down', null, 'The tools are ready. Before writing code, find a website we\'re allowed to read.'),
+      E('site', 'blocked', 'right', 'No', 'This site blocks automated browsers.'),
+      E('blocked', 'site', 'curve', 'next site', 'Respect the block and test the next candidate site.', {
+        d: function (f, t) { return 'M' + f.x + ',' + f.top + ' C' + f.x + ',' + (f.top - 46) + ' ' + (t.x + 150) + ',' + (t.y - 52) + ' ' + (t.x + DIA_W / 4) + ',' + (t.y - DIA_H / 4); },
+        lx: 662, ly: yOf(5) - 40, la: 'start'
+      }),
+      E('site', 'pyproject', 'down', 'Yes', 'A site that allows reading was found. Now the project\'s own files are built, one at a time.'),
+      E('pyproject', 'config', 'down', null, 'With the ID card written, the settings file comes next.'),
+      E('config', 'init', 'down', null, 'Settings ready. Now create the code folder and mark it as a package.'),
+      E('init', 'exc', 'down', null, 'The package exists. The first real module defines its warning lights.'),
+      E('exc', 'installE', 'down', null, 'Files #1 to #7 are in place. There\'s one optional step.'),
+      E('installE', 'yesE', 'down', 'Yes', 'Add the shortcut to site-packages.'),
+      E('installE', 'noE', 'right', 'No', 'Skip it for now. This is your current setup.'),
+      E('yesE', 'next', 'down', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
+      E('noE', 'next', 'downLeft', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
+      E('next', 'planned', 'down', null, 'After logger.py, the rest of the roadmap, still one file at a time.')
+    ],
+    scenarios: [
+      { id: 'now', name: 'Your setup (as it is now)', desc: 'Everything you\'ve built so far, files #1 to #7. You haven\'t run pip install -e . yet.' },
+      { id: 'withE', name: 'With pip install -e .', desc: 'The same setup, plus the optional shortcut. Watch the project folder panel change.' }
+    ],
+    demos: { installE: { Yes: 'withE', No: 'now' } },
+    build: buildSetup
+  };
+
+  function buildSetup(s) {
+    var S = [], prev = null;
+    function step(node, o) {
+      var st = { node: node, prev: prev, tone: 'ok', note: '', log: [], adds: [], rows: [], branch: null, key: false, end: null, stock: null };
+      for (var k in (o || {})) { st[k] = o[k]; }
+      S.push(st); prev = node;
+    }
+    step('sys', { note: 'Windows already has Python 3.13 installed, shared by every project.', log: ['> python --version', 'Python 3.13.7'] });
+    step('venv', { note: 'Created the private toolbox for this project.', log: ['> python -m venv .venv', '(creates the .venv folder)'], adds: ['venv', 'scripts', 'site'] });
+    step('req', { note: 'Wrote the shopping list: 3 libraries with exact versions.', adds: ['req'], log: ['requirements.txt saved: playwright, openpyxl, pytest'] });
+    step('pipR', { note: 'Installed the 3 libraries, plus their helpers, into .venv. This happens once.', log: ['> .venv\\Scripts\\python.exe -m pip install -r requirements.txt', 'Successfully installed … openpyxl-3.1.5 playwright-1.49.1 pytest-8.3.4 …', '(output shortened)'], adds: ['pw', 'ox', 'pt'] });
+    step('chromium', { note: 'Downloaded the browser that Playwright controls.', log: ['> .venv\\Scripts\\python.exe -m playwright install chromium', 'Chromium 131.0.6778.33 downloaded'], adds: ['chrome'] });
+    step('site', { branch: 'No', tone: 'warn', note: 'Moneycontrol answered "Access Denied" to the automated browser.', log: ['Testing Moneycontrol … Access Denied'] });
+    step('blocked', { tone: 'warn', note: 'We never bypass a block. Google Finance, Groww, Screener.in and NSE India didn\'t work either; Yahoo Finance and Economic Times were kept as backups.', log: ['Also unusable: Google Finance, Groww, Screener.in, NSE India', 'Backups: Yahoo Finance, Economic Times'] });
+    step('site', { branch: 'Yes', key: true, note: 'CNBC-TV18 loaded cleanly, with simple selectors, an NSE tab, and the ticker and ISIN on the page. Selected.', log: ['Testing CNBC-TV18 … HTTP 200, clean selectors, NSE tab ✓', 'Findings saved to docs\\moneycontrol_discovery.md'], adds: ['disc'] });
+    step('pyproject', { note: 'Wrote the ID card: package name, version, code in src\\, pytest settings.', adds: ['pyproj'], log: ['pyproject.toml saved'] });
+    step('config', { note: 'Wrote the settings: 3 stocks, 5 selectors, timings and file paths.', adds: ['cfg'], log: ['config\\config.json saved'] });
+    step('init', { note: 'Created the code folder and its door label.', adds: ['src', 'init'], log: ['src\\moneycontrol_automation\\__init__.py saved'] });
+    step('exc', { note: 'Added the 11 named errors.', adds: ['exc'], log: ['src\\moneycontrol_automation\\exceptions.py saved'] });
+    if (s.id === 'withE') {
+      step('installE', { branch: 'Yes', note: 'You decided to add the shortcut.' });
+      step('yesE', { key: true, note: 'A .pth shortcut now points to src\\. Look at site-packages in the folder panel.', adds: ['pth'], log: ['> .venv\\Scripts\\python.exe -m pip install -e .', 'Successfully installed moneycontrol-automation-0.1.0'] });
+    } else {
+      step('installE', { branch: 'No', note: 'Skipped for now.' });
+      step('noE', { key: true, note: 'Nothing changes in site-packages. pytest still finds src\\ through pyproject.toml.', log: ['(pip install -e . not run, which is fine for now)'] });
+    }
+    step('next', { note: 'Your gate: file #8, logger.py, is next.' });
+    step('planned', { end: 'finished', tone: 'ok', note: '20 more files to go, one at a time.' });
+    return S;
+  }
+
+  var FOLDER = [
+    { id: 'root', d: 0, t: 'Stock Market Project MoneyControl\\', always: true },
+    { id: 'guide', d: 1, t: 'learning_guide.html', tag: '#1', always: true },
+    { id: 'req', d: 1, t: 'requirements.txt', tag: '#2' },
+    { id: 'venv', d: 1, t: '.venv\\', tag: 'the toolbox' },
+    { id: 'scripts', d: 2, t: 'Scripts\\python.exe', tag: 'private Python' },
+    { id: 'site', d: 2, t: 'Lib\\site-packages\\', tag: 'installed libraries' },
+    { id: 'pw', d: 3, t: 'playwright\\' },
+    { id: 'ox', d: 3, t: 'openpyxl\\' },
+    { id: 'pt', d: 3, t: 'pytest\\' },
+    { id: 'pth', d: 3, t: '__editable__.moneycontrol_automation-0.1.0.pth', tag: 'shortcut → src\\' },
+    { id: 'disc', d: 1, t: 'docs\\moneycontrol_discovery.md', tag: '#3' },
+    { id: 'pyproj', d: 1, t: 'pyproject.toml', tag: '#4' },
+    { id: 'cfg', d: 1, t: 'config\\config.json', tag: '#5' },
+    { id: 'src', d: 1, t: 'src\\moneycontrol_automation\\' },
+    { id: 'init', d: 2, t: '__init__.py', tag: '#6' },
+    { id: 'exc', d: 2, t: 'exceptions.py', tag: '#7' }
+  ];
+
+  /* ===================================================================
+     TAB 2: RUNNING THE PROJECT
+     =================================================================== */
+  var EXC = '<code>exceptions.py</code>';
+  var RUN = {
+    title: 'Running the project',
+    p1: 'Console and log', p2: 'Excel workbook',
+    captions: [['STARTUP · ONCE', 0], ['FINISH · ONCE', 25.6]],
+    frames: [{ r0: 10.8, r1: 23.8, info: {
+      title: 'Why one pass per stock?',
+      what: 'Simplified for learning. In the real program, Scenario A takes <b>3 readings per stock, 10 seconds apart</b>, and Scenario B keeps checking for <b>up to 3 rounds</b>. The finished program may run A for all stocks, then C, then B.<br><br>The playground follows <b>one price at a time</b>, from the web page to Excel, so you can see every file it passes through. The exact structure is decided when files #20 to #26 are built.'
+    } }],
+    nodes: [
+      N('start', 0, 0, 'term', 'You start the program', 'main.py · file #26', 26, {
+        tip: 'One command starts the whole run.',
+        what: 'You type one command in the terminal. Python starts and runs the project from top to bottom.',
+        reads: ['Your command: <code>python -m moneycontrol_automation.main --scenario all</code>'],
+        makes: ['A new run with its own Run ID'],
+        like: 'Pressing start on a washing machine: one press, and every stage runs in order.',
+        guide: 'sec-roadmap'
+      }),
+      N('find', 0, 1, 'decision', 'Python finds\nthe package?', null, null, {
+        tip: 'Python searches its list of folders for our package.',
+        what: 'Python looks through its list of folders (<code>sys.path</code>) for <code>moneycontrol_automation</code>, a folder with <code>__init__.py</code> inside.',
+        reads: ['<code>sys.path</code>: Python\'s list of folders, including .venv\\Lib\\site-packages', '<code>src\\</code>, found through pyproject.toml (pytest) or a pip install -e . shortcut'],
+        yes: 'Open the package and run __init__.py.',
+        no: 'ModuleNotFoundError: Python\'s own error. None of our code runs.',
+        like: 'Looking for a book on your shelves. If it isn\'t on any shelf on your list, you can\'t read it.',
+        guide: 'art-06', page: true
+      }),
+      N('init', 0, 2, 'step', '__init__.py runs (once)', '__init__.py · file #6', 6, {
+        tip: 'Runs once per run, on the first import.',
+        what: 'Python runs <code>__init__.py</code> the first time anything imports the package. Ours only sets the version number, so it\'s instant. Later imports in the same run reuse it.',
+        makes: ['<code>__version__ = "0.1.0"</code>'],
+        wrong: ['Nothing: it\'s kept tiny on purpose (Quiz #6)'],
+        like: 'Reading the label on the door before going in. It takes a second because the label is short.',
+        guide: 'art-06'
+      }),
+      N('logger', 0, 3, 'step', 'Open the diary (logger)', 'logger.py · file #8', 8, {
+        tip: 'From here on, every important moment is written down.',
+        what: 'Sets up logging first, so that even a settings error gets recorded. Lines go to the screen and, with dates and times, to <code>logs\\automation.log</code>.',
+        makes: ['Lines on the screen', '<code>logs\\automation.log</code> (starts a fresh file when it gets too big)'],
+        like: 'A diary: it writes down what happened and when, so you can check later.',
+        guide: 'sec-roadmap'
+      }),
+      N('config', 0, 4, 'step', 'Load the settings', 'config_loader.py · file #9', 9, {
+        tip: 'Reads config.json.',
+        what: 'Reads <code>config\\config.json</code>: the 3 stocks, their page links, the selectors, timings and file paths.',
+        reads: ['<code>config\\config.json</code> (file #5, built ✓)'],
+        makes: ['The settings, ready for every other file'],
+        wrong: ['ConfigError'],
+        like: 'Checking a TV\'s settings menu before you start watching.',
+        guide: 'art-05'
+      }),
+      N('configOk', 0, 5, 'decision', 'Settings valid?', null, 9, {
+        tip: 'Check the settings before opening the browser.',
+        what: 'Checks the settings <b>before</b> opening the browser: 3 stocks, every selector filled in, intervals above 0. Checking early avoids a half-finished run.',
+        yes: 'Carry on.',
+        no: 'ConfigError, and the run stops before the browser opens.',
+        like: 'A pilot\'s checklist: problems are found on the ground, not in the air.',
+        guide: 'art-05'
+      }),
+      N('e_config', 1, 5, 'error', 'ConfigError → run stops', 'defined in exceptions.py ✓', null, {
+        tip: 'Bad settings: stop straight away.',
+        raisedBy: ['config_loader.py', 9],
+        what: 'A setting is wrong, so the run stops straight away with a clear message. The browser was never opened, so there\'s nothing to clean up.',
+        makes: ['A clear message on screen and in the log', 'Exit code 1 (means "failed")'],
+        fix: 'Correct the setting named in the message, then run again.',
+        like: 'The car won\'t start because a warning light is on: better than breaking down halfway.',
+        guide: 'art-07'
+      }),
+      N('e_mod', 1, 1, 'error', 'ModuleNotFoundError → stop', 'Python\'s own error', null, {
+        tip: 'Our package wasn\'t found, so none of our code ran.',
+        python: true,
+        what: 'Python couldn\'t find our package, so none of our code ran, not even the logger. That\'s why this isn\'t one of our errors: it happens before our code starts.',
+        makes: ['A traceback on screen', 'Exit code 1'],
+        fix: 'Run from the project folder with the .venv Python, or run <code>pip install -e .</code> once.',
+        like: 'The book isn\'t on any of your shelves, so you can\'t open it.',
+        page: true
+      }),
+      N('targets', 0, 6, 'step', 'Read targets and alert lines', 'excel_handler.py · file #17', 17, {
+        tip: 'Reads stock_targets.xlsx.',
+        what: 'Reads <code>config\\stock_targets.xlsx</code>: your target price for each stock (Scenario C) and its alert line and direction (Scenario B).',
+        reads: ['<code>config\\stock_targets.xlsx</code> (file #16, planned)'],
+        makes: ['Example targets: Reliance 1300.00 · TCS 2500.00 · HDFC Bank 876.45', 'Example alert lines: Reliance below 1200 · TCS above 2600 · HDFC Bank below 880'],
+        wrong: ['TargetsFileError'],
+        like: 'Your shopping budget, written on a note before you go to the market.',
+        guide: 'sec-roadmap'
+      }),
+      N('targetsOk', 0, 7, 'decision', 'Targets file OK?', null, 17, {
+        tip: 'Was the targets file read properly?',
+        what: 'Checks the file exists and has the sheet and columns it needs.',
+        yes: 'Carry on and open the browser.',
+        no: 'TargetsFileError, and the run stops.',
+        guide: 'sec-roadmap'
+      }),
+      N('e_targets', 1, 7, 'error', 'TargetsFileError → run stops', 'defined in exceptions.py ✓', null, {
+        tip: 'The targets file is missing or broken.',
+        raisedBy: ['excel_handler.py', 17],
+        what: 'Without targets and alert lines, Scenarios B and C can\'t work, so the run stops before the browser opens.',
+        makes: ['A clear message naming the missing file, sheet or column', 'Exit code 1'],
+        fix: 'Create or fix config\\stock_targets.xlsx, then run again.',
+        guide: 'art-07'
+      }),
+      N('browser', 0, 8, 'step', 'Open Chromium (headless)', 'browser.py · file #13', 13, {
+        tip: 'Starts an invisible browser.',
+        what: 'Starts a real browser with no window ("headless"). Playwright controls it, like an invisible person clicking and reading.',
+        reads: ['config.json: <code>headless: true</code>, 30-second page timeout'],
+        makes: ['A browser ready to open pages'],
+        wrong: ['BrowserError'],
+        like: 'Opening a web browser, but on an invisible screen.',
+        guide: 'sec-roadmap'
+      }),
+      N('browserOk', 0, 9, 'decision', 'Browser started?', null, 13, {
+        tip: 'Did Chromium really start?',
+        what: 'Checks Chromium started properly before any page is opened.',
+        yes: 'Start the loop over the 3 stocks.',
+        no: 'BrowserError, and the run stops.',
+        guide: 'sec-roadmap'
+      }),
+      N('e_browser', 1, 9, 'error', 'BrowserError → run stops', 'defined in exceptions.py ✓', null, {
+        tip: 'Chromium couldn\'t start.',
+        raisedBy: ['browser.py', 13],
+        what: 'Chromium is missing or won\'t start, so nothing can be read. The run stops with a hint on how to fix it.',
+        makes: ['A clear message with the fix', 'Exit code 1'],
+        fix: 'Run <code>python -m playwright install chromium</code> once.',
+        guide: 'art-07'
+      }),
+      N('openPage', 0, 10.8, 'step', 'Open the stock\'s page', 'scraper.py · file #14', 14, {
+        tip: 'Goes to this stock\'s CNBC-TV18 page.',
+        what: 'Goes to the stock\'s CNBC-TV18 page (the link comes from config.json) and waits for it to load.',
+        reads: ['The page link for this stock'],
+        makes: ['A loaded page'],
+        wrong: ['PageLoadError'],
+        like: 'Typing a web address and waiting for the page to appear.',
+        guide: 'art-03'
+      }),
+      N('pageOk', 0, 11.8, 'decision', 'Page loaded?', null, 14, {
+        tip: 'Did the page arrive in time?',
+        what: 'Checks the page arrived within the 30-second limit and wasn\'t an error page.',
+        yes: 'Read the values.',
+        no: 'PageLoadError: skip this stock only.',
+        guide: 'art-03'
+      }),
+      N('e_page', 1, 11.8, 'error', 'PageLoadError → skip stock', 'defined in exceptions.py ✓', null, {
+        tip: 'Timed out, HTTP error or blocked.',
+        raisedBy: ['scraper.py', 14],
+        what: 'The page timed out, returned an HTTP error or was blocked. Only this stock is affected: the run carries on with the next one.',
+        fix: 'Usually temporary: run again later. If it keeps happening, the site may be blocking automation.',
+        like: 'One shop is closed today, so you go on to the next shop on your list.',
+        guide: 'art-07'
+      }),
+      N('readFields', 0, 12.8, 'step', 'Read price, change, time', 'scraper.py · file #14', 14, {
+        tip: 'Reads the values using the selectors.',
+        what: 'Finds the price, the change and the "last updated" time on the page, using the selectors from config.json.',
+        reads: ['Selectors, e.g. <code>span.stock_price</code>, <code>span.stock_percent</code>, <code>span.stock_dtime</code>'],
+        makes: ['Raw text, e.g. "1246.00" and "▲+2.00 (0.16%)"'],
+        wrong: ['ElementNotFoundError'],
+        like: 'Reading the price tag on a shelf: you know exactly where on the shelf to look.',
+        guide: 'art-03'
+      }),
+      N('found', 0, 13.8, 'decision', 'All fields found?', null, 14, {
+        tip: 'Was every value where the selectors point?',
+        what: 'Checks every value was found where its selector points.',
+        yes: 'Check it\'s the right stock.',
+        no: 'ElementNotFoundError: skip this stock.',
+        guide: 'art-03'
+      }),
+      N('e_elem', 1, 13.8, 'error', 'ElementNotFoundError → skip', 'defined in exceptions.py ✓', null, {
+        tip: 'The site probably changed its layout.',
+        raisedBy: ['scraper.py', 14],
+        what: 'The page loaded, but a value wasn\'t where the selector points. This usually means the website changed its layout.',
+        fix: 'Update that selector in config.json: a one-line change, no code edits.',
+        like: 'The shop moved its price tags to a different shelf.',
+        guide: 'art-07'
+      }),
+      N('verify', 0, 14.8, 'decision', 'Right stock?\n(NSE + ticker + ISIN)', null, 14, {
+        tip: 'Make sure we never save another company\'s price.',
+        what: 'Checks the page shows the NSE tab and the right ticker and ISIN (a stock\'s unique ID), so we never save another company\'s price by mistake.',
+        reads: ['Ticker and ISIN from config.json, e.g. RELIANCE | INE002A01018', 'The page\'s active exchange tab'],
+        yes: 'Turn the price text into a number.',
+        no: 'StockVerificationError: skip this stock.',
+        like: 'Checking the name on a parcel before you open it.',
+        guide: 'art-03'
+      }),
+      N('e_verify', 1, 14.8, 'error', 'StockVerificationError → skip', 'defined in exceptions.py ✓', null, {
+        tip: 'Wrong stock or exchange on the page.',
+        raisedBy: ['scraper.py', 14],
+        what: 'The page showed the wrong exchange (BSE instead of NSE) or a different ISIN. Saving that price would be wrong data, so this stock is skipped.',
+        like: 'The parcel has someone else\'s name on it, so you don\'t open it.',
+        guide: 'art-07'
+      }),
+      N('parse', 0, 15.8, 'step', 'Turn text into an exact price', 'price_parser.py · file #11', 11, {
+        tip: 'Text like "1,246.00" becomes an exact number.',
+        what: 'Turns page text like "1,246.00" into an exact number (a <code>Decimal</code>), so money maths has no rounding errors.',
+        reads: ['Raw text from the page'],
+        makes: ['An exact price, e.g. 1246.00'],
+        wrong: ['PriceParseError'],
+        like: 'Reading a handwritten amount and writing it neatly in your accounts book.',
+        guide: 'sec-roadmap'
+      }),
+      N('parseOk', 0, 16.8, 'decision', 'Valid price?', null, 11, {
+        tip: 'Did the text become a valid price?',
+        what: 'Checks the text really was a price, not "--" or blank.',
+        yes: 'Send the price through Scenario A, then C, then B.',
+        no: 'PriceParseError: skip this stock.',
+        guide: 'sec-roadmap'
+      }),
+      N('e_parse', 1, 16.8, 'error', 'PriceParseError → skip', 'defined in exceptions.py ✓', null, {
+        tip: 'The text wasn\'t a price.',
+        raisedBy: ['price_parser.py', 11],
+        what: 'The page showed something like "--" or nothing at all instead of a price, so there\'s nothing to record for this stock this time.',
+        like: 'The price tag is smudged, so you skip that item rather than guess.',
+        guide: 'art-07'
+      }),
+      N('e_bug', 1, 15.8, 'error', 'Real bug → run stops loudly', 'e.g. ValueError: not one of ours', null, {
+        tip: 'A genuine coding mistake isn\'t hidden.',
+        python: true,
+        what: 'A genuine coding mistake, not an expected problem. It isn\'t a child of <code>StockAutomationError</code>, so the "skip and carry on" line doesn\'t catch it. The run stops, so the bug gets noticed and fixed (check 5 from file #7).',
+        makes: ['The full traceback in the log', 'Browser still closed safely', 'Exit code 1'],
+        fix: 'Read the traceback, fix the code, and add a test so it can\'t come back.',
+        like: 'A real engine fault: the car stops, instead of hiding it behind a warning light.',
+        guide: 'art-07'
+      }),
+      N('scenA', 0, 17.8, 'decision', 'Scenario A:\nprice or time changed?', null, 20, {
+        tip: 'Only record a reading when something changed.',
+        what: 'Compares this reading with the previous one. A new price or a new "last updated" time means a real update. The same price and time means the market is probably closed.',
+        reads: ['This reading', 'The previous reading'],
+        yes: 'Add a row to PriceReadings.',
+        no: 'Log UNCHANGED / MARKET_CLOSED, with no duplicate row.',
+        like: 'Only writing in your diary when something actually happened.',
+        guide: 'sec-overview'
+      }),
+      N('aWrite', 0, 18.8, 'step', 'Add a row to PriceReadings', 'excel_handler.py · file #17', 17, {
+        tip: 'Records the reading in Excel.',
+        what: 'Adds the reading (company, price, change, time and page link) to the PriceReadings sheet, tagged with this run\'s ID.',
+        makes: ['A PriceReadings row: status OK (first capture) or UPDATED'],
+        guide: 'sec-roadmap'
+      }),
+      N('aSkip', 1, 17.8, 'step', 'Log UNCHANGED / MARKET_CLOSED', 'scenario_a.py · file #20', 20, {
+        tip: 'Nothing changed: no duplicate row.',
+        what: 'Nothing changed, so no duplicate row is added. It just writes one calm line in the log. It\'s not an error: on a weekend, this is expected.',
+        like: 'Nothing new happened today, so your diary gets one line: "quiet day".',
+        guide: 'sec-overview'
+      }),
+      N('scenC', 0, 19.8, 'step', 'Scenario C: compare with target', 'scenario_c.py · file #24', 24, {
+        tip: 'BUY, SELL, HOLD or UNMATCHED.',
+        what: 'Compares the price with your target: below the target is <b>BUY</b>, above is <b>SELL</b>, equal is <b>HOLD</b>. A stock with no target is <b>UNMATCHED</b>, and a blank row is added for you to fill in. Rule-based, not financial advice.',
+        reads: ['The exact price', 'The target from stock_targets.xlsx'],
+        makes: ['A Decisions row'],
+        like: 'Comparing a shop\'s price with the budget on your note.',
+        guide: 'sec-overview'
+      }),
+      N('scenB', 0, 20.8, 'decision', 'Scenario B:\ncrossed the alert line?', null, 22, {
+        tip: 'Alert once when the line is crossed.',
+        what: 'Checks the price against the stock\'s own alert line, either "below" or "above". It alerts <b>once</b> when the line is crossed, not on every check, and notes when the price crosses back.',
+        reads: ['The exact price', 'The alert line and direction from stock_targets.xlsx'],
+        yes: 'Raise the alert.',
+        no: 'Nothing to alert. Go on to saving.',
+        like: 'A smoke alarm: it rings once when smoke appears, not every second while you open the window.',
+        guide: 'sec-overview'
+      }),
+      N('bAlert', 1, 20.8, 'step', 'Raise the alert', 'notification.py · file #19', 19, {
+        tip: 'Banner, log line and an Alerts row.',
+        what: 'Shows a banner on the screen, writes it to the log and adds a row to the Alerts sheet. Local only: no email is sent.',
+        makes: ['A console banner', 'A WARNING line in the log', 'An Alerts row'],
+        guide: 'sec-rules'
+      }),
+      N('save', 0, 21.8, 'step', 'Save the workbook', 'excel_handler.py · file #17', 17, {
+        tip: 'Saves straight away, so nothing is lost.',
+        what: 'Saves <code>data\\output\\stock_market_results.xlsx</code> straight after each update, so nothing is lost if the run stops later.',
+        makes: ['The saved workbook'],
+        wrong: ['WorkbookLockedError'],
+        guide: 'sec-roadmap'
+      }),
+      N('saveOk', 0, 22.8, 'decision', 'Saved?', null, 17, {
+        tip: 'Did Windows let us write the file?',
+        what: 'Checks Windows allowed the file to be written.',
+        yes: 'Go on to the next stock.',
+        no: 'WorkbookLockedError.',
+        guide: 'sec-roadmap'
+      }),
+      N('e_locked', 1, 22.8, 'error', 'WorkbookLockedError → stop', 'defined in exceptions.py ✓', null, {
+        tip: 'The results file is open in Excel.',
+        raisedBy: ['excel_handler.py', 17],
+        what: 'Windows won\'t let two programs write the same file, so saving fails while it\'s open in Excel. The run stops with a clear message, and the browser is still closed safely. <em>The exact handling is decided when file #17 is built.</em>',
+        fix: 'Close the file in Excel, then run again.',
+        like: 'Trying to write in a book while someone else is holding it shut.',
+        guide: 'art-07'
+      }),
+      N('skip', 1, 23.8, 'step', 'Skip this stock (error logged)', 'main.py · file #26', 26, {
+        tip: 'One line catches every expected error.',
+        what: 'This stock\'s problem is caught by one line, <code>except StockAutomationError</code>. That works for every one of our errors, because they all share that parent. The error goes in the log and the run moves on.',
+        like: 'One warning light comes on: you note it and keep driving to the next stop.',
+        guide: 'art-07'
+      }),
+      N('more', 0, 23.8, 'decision', 'More stocks?', null, 26, {
+        tip: 'Back to the top for the next stock.',
+        what: 'If there\'s another stock in the list, go back to the top of the loop: Reliance Industries → TCS → HDFC Bank.',
+        yes: 'Open the next stock\'s page.',
+        no: 'All done: write the summary.',
+        guide: 'sec-roadmap'
+      }),
+      N('summary', 0, 25.6, 'step', 'Write the run summary', 'excel_handler.py · file #17', 17, {
+        tip: 'Counts of readings, decisions, alerts and errors.',
+        what: 'Writes one RunSummary row (how many readings, decisions, alerts and errors) and prints the same summary on the screen.',
+        makes: ['A RunSummary row', 'A summary line in the log'],
+        guide: 'sec-roadmap'
+      }),
+      N('close', 0, 26.6, 'step', 'Close the browser (always)', 'browser.py · file #13', 13, {
+        tip: 'Runs even after an error.',
+        what: 'Closes Chromium in a <code>finally</code> block, which runs even after an error, so no invisible browsers are left running.',
+        like: 'Switching off the lights when you leave, whether the day went well or not.',
+        guide: 'sec-roadmap'
+      }),
+      N('end', 0, 27.6, 'term', 'Run finished ✓', 'exit code 0', 26, {
+        tip: 'Everything went to plan.',
+        what: 'The run is complete. The results are in <code>data\\output\\stock_market_results.xlsx</code> and the full story is in <code>logs\\automation.log</code>.',
+        makes: ['Exit code 0 (means "success")']
+      }),
+      N('stopEnd', 1, 27.6, 'term', 'Run stopped ✗', 'exit code 1', 26, {
+        tip: 'Stopped because of an error.',
+        what: 'The run stopped early because of an error, but it stopped <b>cleanly</b>: the browser is closed and the reason is in the log.',
+        makes: ['Exit code 1 (means "failed")']
+      })
+    ],
+    edges: [
+      E('start', 'find', 'down', null, 'Before running anything, Python has to find our package.'),
+      E('find', 'init', 'down', 'Yes', 'Found it. The first thing Python runs is <code>__init__.py</code>.'),
+      E('find', 'e_mod', 'right', 'No', 'It isn\'t in any folder on the list, so Python raises its own error.'),
+      E('init', 'logger', 'down', null, 'The package is ready. The first job is to open the diary, so everything after this gets logged.'),
+      E('logger', 'config', 'down', null, 'Logging is on. Next, read the settings.'),
+      E('config', 'configOk', 'down', null, 'The settings just read are checked before anything else happens.'),
+      E('configOk', 'targets', 'down', 'Yes', 'The settings are valid. Next, read your targets and alert lines.'),
+      E('configOk', 'e_config', 'right', 'No', 'A setting is wrong, so <code>config_loader.py</code> raises ConfigError.'),
+      E('targets', 'targetsOk', 'down', null, 'Check the targets file was read properly.'),
+      E('targetsOk', 'browser', 'down', 'Yes', 'Everything the run needs is loaded. Only now is the browser opened.'),
+      E('targetsOk', 'e_targets', 'right', 'No', 'The targets file is missing or broken, so TargetsFileError is raised.'),
+      E('browser', 'browserOk', 'down', null, 'Check the browser really started.'),
+      E('browserOk', 'openPage', 'down', 'Yes', 'The browser is ready. The loop over the 3 stocks begins.'),
+      E('browserOk', 'e_browser', 'right', 'No', 'Chromium couldn\'t start, so BrowserError is raised.'),
+      E('openPage', 'pageOk', 'down', null, 'Did the page arrive within the 30-second limit?'),
+      E('pageOk', 'readFields', 'down', 'Yes', 'The page loaded. Now read the values from it.'),
+      E('pageOk', 'e_page', 'right', 'No', 'No page, so PageLoadError is raised for this stock only.'),
+      E('readFields', 'found', 'down', null, 'Were all the values where the selectors point?'),
+      E('found', 'verify', 'down', 'Yes', 'All values found. Before trusting them, check it\'s the right stock.'),
+      E('found', 'e_elem', 'right', 'No', 'A value is missing, so ElementNotFoundError is raised for this stock.'),
+      E('verify', 'parse', 'down', 'Yes', 'The right stock on the NSE tab. Now turn the price text into a number.'),
+      E('verify', 'e_verify', 'right', 'No', 'Wrong stock or exchange, so StockVerificationError is raised.'),
+      E('parse', 'parseOk', 'down', null, 'Did the text become a valid price?'),
+      E('parse', 'e_bug', 'right', 'bug', 'A genuine coding mistake raises a Python error such as ValueError. It\'s not one of ours.'),
+      E('parseOk', 'scenA', 'down', 'Yes', 'A clean, exact price. It now goes through Scenario A, then C, then B.'),
+      E('parseOk', 'e_parse', 'right', 'No', 'The text wasn\'t a price, so PriceParseError is raised for this stock.'),
+      E('scenA', 'aWrite', 'down', 'Yes', 'Something changed, so the reading is worth recording.'),
+      E('scenA', 'aSkip', 'right', 'No', 'Nothing changed, so there\'s no duplicate row, just a log line.'),
+      E('aWrite', 'scenC', 'down', null, 'Next, Scenario C compares the price with your target.'),
+      E('aSkip', 'scenC', 'downLeft', null, 'Back on the main path: Scenario C still runs.'),
+      E('scenC', 'scenB', 'down', null, 'Next, Scenario B checks the alert line.'),
+      E('scenB', 'bAlert', 'right', 'Yes', 'The price crossed its line, so an alert is raised.'),
+      E('scenB', 'save', 'down', 'No', 'No crossing, so nothing to alert. Straight on to saving.'),
+      E('bAlert', 'save', 'downLeft', null, 'Alert done. Now save everything.'),
+      E('save', 'saveOk', 'down', null, 'Did Windows let us write the file?'),
+      E('saveOk', 'more', 'down', 'Yes', 'Saved. Is there another stock to read?'),
+      E('saveOk', 'e_locked', 'right', 'No', 'The file is locked, so WorkbookLockedError is raised.'),
+      E('e_page', 'skip', 'bus', null, 'Caught by <code>except StockAutomationError</code>: this stock is skipped, and the run carries on.', { gx: 800 }),
+      E('e_elem', 'skip', 'bus', null, 'Caught by <code>except StockAutomationError</code>: this stock is skipped, and the run carries on.', { gx: 800 }),
+      E('e_verify', 'skip', 'bus', null, 'Caught by <code>except StockAutomationError</code>: this stock is skipped, and the run carries on.', { gx: 800 }),
+      E('e_parse', 'skip', 'bus', null, 'Caught by <code>except StockAutomationError</code>: this stock is skipped, and the run carries on.', { gx: 800 }),
+      E('skip', 'more', 'left', null, 'After skipping, the loop carries on as normal.'),
+      E('more', 'openPage', 'loopLeft', 'Yes', 'Back to the top of the loop for the next stock.', { gx: 180 }),
+      E('more', 'summary', 'down', 'No', 'All 3 stocks are done. Time to wrap up.'),
+      E('summary', 'close', 'down', null, 'Summary written. Close the browser.'),
+      E('close', 'end', 'down', null, 'Everything went to plan: exit code 0.'),
+      E('e_locked', 'close', 'bus', null, 'The run has to stop, but the <code>finally</code> block still closes the browser first.', { gx: 828, dy: -10, err: true }),
+      E('e_bug', 'close', 'bus', null, 'Not one of ours, so it isn\'t caught and the run stops. The <code>finally</code> block still closes the browser.', { gx: 828, dy: -10, err: true }),
+      E('close', 'stopEnd', 'rightDown', null, 'The run is stopping because of an error: exit code 1.', { dy: 10, err: true })
+    ],
+    scenarios: [
+      { id: 'normal', name: 'Normal run', desc: 'All 3 stocks are read. BUY for Reliance, SELL for TCS, HOLD for HDFC Bank, and one alert: HDFC Bank fell below 880.' },
+      { id: 'closed', name: 'Market closed (weekend)', desc: 'Prices and times haven\'t changed since the last reading, so Scenario A adds no duplicate rows. Decisions and the alert still work.' },
+      { id: 'elemMissing', name: 'TCS price box missing', desc: 'CNBC-TV18 changed its layout. ElementNotFoundError skips TCS, and HDFC Bank still runs.' },
+      { id: 'pageFail', name: 'Reliance page timed out', desc: 'PageLoadError skips Reliance. TCS and HDFC Bank still run.' },
+      { id: 'wrongExchange', name: 'HDFC Bank shows BSE, not NSE', desc: 'StockVerificationError stops the wrong price from being saved.' },
+      { id: 'badPrice', name: 'TCS price shows "--"', desc: 'PriceParseError: there\'s no valid price for TCS this time.' },
+      { id: 'unmatched', name: 'HDFC Bank has no target', desc: 'Scenario C says UNMATCHED and adds a blank row for you to fill in.' },
+      { id: 'locked', name: 'Results file open in Excel', desc: 'WorkbookLockedError at the first save. The browser is still closed safely.' },
+      { id: 'bug', name: 'A real coding bug', desc: 'A ValueError isn\'t one of our errors, so it isn\'t caught: the run stops loudly.' },
+      { id: 'badConfig', name: 'Broken config.json', desc: 'ConfigError stops the run before the browser even opens.' },
+      { id: 'noTargets', name: 'Targets file missing', desc: 'TargetsFileError stops the run before the browser opens.' },
+      { id: 'noChromium', name: 'Chromium not installed', desc: 'BrowserError stops the run, with the command that fixes it.' },
+      { id: 'noPackage', name: 'Package not found', desc: 'Python can\'t find moneycontrol_automation, so none of our code runs.' }
+    ],
+    demos: {
+      find: { Yes: 'normal', No: 'noPackage' }, configOk: { Yes: 'normal', No: 'badConfig' }, targetsOk: { Yes: 'normal', No: 'noTargets' },
+      browserOk: { Yes: 'normal', No: 'noChromium' }, pageOk: { Yes: 'normal', No: 'pageFail' }, found: { Yes: 'normal', No: 'elemMissing' },
+      verify: { Yes: 'normal', No: 'wrongExchange' }, parseOk: { Yes: 'normal', No: 'badPrice' }, scenA: { Yes: 'normal', No: 'closed' },
+      scenB: { Yes: 'normal', No: 'normal' }, saveOk: { Yes: 'normal', No: 'locked' }, more: { Yes: 'normal', No: 'normal' }
+    },
+    build: buildRun
+  };
+
+  function buildRun(s) {
+    var S = [], prev = null, t = 0;
+    var counts = { readings: 0, decisions: 0, alerts: 0, errors: 0 };
+    function step(node, o) {
+      var st = { node: node, prev: prev, tone: 'ok', note: '', log: [], adds: [], rows: [], branch: null, key: false, end: null, stock: null, locked: false };
+      for (var k in (o || {})) { st[k] = o[k]; }
+      S.push(st); prev = node;
+    }
+    function L(level, msg) {
+      t += 1;
+      var m = 15 + Math.floor(t / 60), sec = t % 60;
+      return '10:' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + ' ' + (level + '      ').slice(0, 7) + ' ' + msg;
+    }
+    function finishStop(stock) {
+      step('close', { stock: stock, note: 'The finally block closes the browser, even though the run is stopping.', log: [L('INFO', 'Browser closed')] });
+      step('stopEnd', { stock: stock, tone: 'error', end: 'stopped', note: 'Stopped cleanly: the browser is closed and the reason is in the log.', log: [L('INFO', 'Run stopped (exit code 1)')] });
+    }
+    var id = s.id;
+
+    step('start', { note: 'You typed the command. Python starts.', log: ['> python -m moneycontrol_automation.main --scenario all'] });
+    if (id === 'noPackage') {
+      step('find', { branch: 'No', tone: 'error', note: 'Python searched every folder on its list (sys.path), but src\\ wasn\'t on it.' });
+      step('e_mod', { tone: 'error', key: true, end: 'stopped', note: 'Stopped before any of our code ran. Fix: run from the project folder with the .venv Python, or run pip install -e . once.', log: ['Traceback (most recent call last):', '  …', "ModuleNotFoundError: No module named 'moneycontrol_automation'"] });
+      return S;
+    }
+    step('find', { branch: 'Yes', note: 'Found src\\moneycontrol_automation\\, with __init__.py inside.' });
+    step('init', { note: '__init__.py ran once and set __version__ = "0.1.0". Instant, because it\'s tiny.' });
+    step('logger', { note: 'The diary is open: lines go to the screen and to logs\\automation.log.', log: [L('INFO', 'Run 20261225-101500 started (version 0.1.0)')] });
+    step('config', { note: 'Reading config\\config.json.' });
+    if (id === 'badConfig') {
+      step('configOk', { branch: 'No', tone: 'error', note: 'reading_interval_seconds is 0, but it must be above 0.' });
+      step('e_config', { tone: 'error', key: true, end: 'stopped', note: 'ConfigError stopped the run. The browser was never opened, so there\'s nothing to clean up.', log: [L('ERROR', "ConfigError: Setting must be above 0 (key='scenario_a.reading_interval_seconds', value=0)"), L('INFO', 'Run stopped (exit code 1)')] });
+      return S;
+    }
+    step('configOk', { branch: 'Yes', note: '3 stocks, 5 selectors, all intervals above 0.', log: [L('INFO', 'Settings loaded: 3 stocks, 5 selectors')] });
+    step('targets', { note: 'Reading config\\stock_targets.xlsx.' });
+    if (id === 'noTargets') {
+      step('targetsOk', { branch: 'No', tone: 'error', note: 'config\\stock_targets.xlsx doesn\'t exist.' });
+      step('e_targets', { tone: 'error', key: true, end: 'stopped', note: 'TargetsFileError stopped the run before the browser opened.', log: [L('ERROR', "TargetsFileError: Targets file not found (path='config/stock_targets.xlsx')"), L('INFO', 'Run stopped (exit code 1)')] });
+      return S;
+    }
+    step('targetsOk', { branch: 'Yes', note: id === 'unmatched' ? 'Found targets for Reliance and TCS, but there\'s no row for HDFC Bank.' : 'Targets and alert lines found for all 3 stocks.', log: [L('INFO', id === 'unmatched' ? 'Targets loaded for 2 of 3 stocks (no row for HDFC Bank)' : 'Targets loaded for 3 stocks')] });
+    step('browser', { note: 'Starting Chromium with no window.' });
+    if (id === 'noChromium') {
+      step('browserOk', { branch: 'No', tone: 'error', note: 'Chromium isn\'t installed on this computer.' });
+      step('e_browser', { tone: 'error', key: true, end: 'stopped', note: 'BrowserError stopped the run. The message says how to fix it.', log: [L('ERROR', "BrowserError: Chromium could not be started (fix='python -m playwright install chromium')"), L('INFO', 'Run stopped (exit code 1)')] });
+      return S;
+    }
+    step('browserOk', { branch: 'Yes', note: 'Chromium is running, invisibly.', log: [L('INFO', 'Chromium started (headless)')] });
+
+    for (var i = 0; i < STOCKS.length; i++) {
+      var st = STOCKS[i], tag = '[' + st.company + ']';
+      var last = i === STOCKS.length - 1;
+      var moreNote = last ? 'All 3 stocks done.' : 'Next: ' + STOCKS[i + 1].company + '.';
+      var skipTo = function (errNode, msg, note, stock, tg, isLast, mNote) {
+        step(errNode, { stock: stock, tone: 'error', key: true, note: note, log: [L('ERROR', tg + ' ' + msg)] });
+        counts.errors++;
+        step('skip', { stock: stock, tone: 'warn', note: stock.company + ' skipped. The error is in the log; the run carries on.', log: [L('INFO', tg + ' Skipped, moving on')] });
+        step('more', { stock: stock, branch: isLast ? 'No' : 'Yes', note: mNote });
+      };
+
+      step('openPage', { stock: st, note: 'Opening ' + st.company + '\'s page (stock ' + (i + 1) + ' of 3).', log: [L('INFO', tag + ' Opening page')] });
+      if (id === 'pageFail' && st.key === 'REL') {
+        step('pageOk', { stock: st, branch: 'No', tone: 'error', note: 'No answer within 30 seconds.' });
+        skipTo('e_page', "PageLoadError: Page did not load in time (company='Reliance Industries', timeout_ms=30000)", 'PageLoadError for Reliance only. The other stocks are unaffected.', st, tag, last, moreNote);
+        continue;
+      }
+      step('pageOk', { stock: st, branch: 'Yes', note: 'The page loaded (HTTP 200).' });
+      step('readFields', { stock: st, note: 'Looking for the price, change and time using the selectors.' });
+      if (id === 'elemMissing' && st.key === 'TCS') {
+        step('found', { stock: st, branch: 'No', tone: 'error', note: 'Nothing on the page matches span.stock_price.' });
+        skipTo('e_elem', "ElementNotFoundError: Price not found on page (company='TCS', selector='span.stock_price')", 'The price box wasn\'t found, probably because the site changed its layout. Fix: update the selector in config.json.', st, tag, last, moreNote);
+        continue;
+      }
+      step('found', { stock: st, branch: 'Yes', note: 'Found "' + st.price + '", "' + st.change + '" and "December 18, 2026 at 3:59:00 pm".' });
+      if (id === 'wrongExchange' && st.key === 'HDFC') {
+        step('verify', { stock: st, branch: 'No', tone: 'error', note: 'The active tab says BSE, but this project only records NSE prices.' });
+        skipTo('e_verify', "StockVerificationError: Wrong exchange on page (company='HDFC Bank', expected='NSE', found='BSE')", 'Saving a BSE price as NSE would be wrong data, so HDFC Bank is skipped.', st, tag, last, moreNote);
+        continue;
+      }
+      step('verify', { stock: st, branch: 'Yes', note: 'NSE tab ✓ · ' + st.ticker + ' | ' + st.isin + ' ✓' });
+      if (id === 'bug' && st.key === 'TCS') {
+        step('parse', { stock: st, note: 'A coding mistake here: int("2,540.00") was used instead of the price parser.' });
+        step('e_bug', { stock: st, tone: 'error', key: true, note: 'ValueError isn\'t one of our errors, so "skip and carry on" doesn\'t catch it. The run stops loudly, so the bug gets fixed.', log: [L('ERROR', "Unexpected error: ValueError: invalid literal for int() with base 10: '2,540.00'"), '        (full traceback written to logs/automation.log)'] });
+        finishStop(st);
+        return S;
+      }
+      if (id === 'badPrice' && st.key === 'TCS') {
+        step('parse', { stock: st, note: 'The page text is "--", which can\'t become a number.' });
+        step('parseOk', { stock: st, branch: 'No', tone: 'error', note: 'Not a valid price.' });
+        skipTo('e_parse', "PriceParseError: Not a valid price (company='TCS', text='--')", 'There\'s no valid price for TCS this time. The run carries on with the next stock.', st, tag, last, moreNote);
+        continue;
+      }
+      step('parse', { stock: st, note: '"' + st.price + '" became the exact number ' + st.price + '.' });
+      step('parseOk', { stock: st, branch: 'Yes', note: 'A valid price.', log: [L('INFO', tag + ' Price ' + st.price + ' ' + st.change + ' at 3:59:00 pm')] });
+
+      // Scenario A
+      if (id === 'closed') {
+        step('scenA', { stock: st, branch: 'No', note: 'Same price and same time as the previous reading (Friday\'s close, 3:59 PM).' });
+        step('aSkip', { stock: st, tone: 'warn', key: i === 0, note: 'No duplicate row added. It\'s not an error: on a weekend, this is expected.', log: [L('INFO', tag + ' Scenario A: UNCHANGED / MARKET_CLOSED, no new row')] });
+      } else {
+        step('scenA', { stock: st, branch: 'Yes', note: 'The first reading of this run is always recorded.' });
+        counts.readings++;
+        step('aWrite', { stock: st, note: 'A row was added to PriceReadings.', rows: [{ sheet: 'PriceReadings', cells: [st.company, st.price, st.change, 'OK'] }], log: [L('INFO', tag + ' Scenario A: reading saved (OK)')] });
+      }
+      // Scenario C
+      var noTarget = id === 'unmatched' && st.key === 'HDFC';
+      counts.decisions++;
+      if (noTarget) {
+        step('scenC', { stock: st, tone: 'warn', key: true, note: 'There\'s no target for HDFC Bank, so the decision is UNMATCHED. A blank starter row is added to stock_targets.xlsx for you to fill in.', rows: [{ sheet: 'Decisions', cells: [st.company, st.price, '—', 'UNMATCHED'] }], log: [L('WARNING', tag + ' Scenario C: no target found → UNMATCHED (blank row added)')] });
+      } else {
+        step('scenC', { stock: st, note: st.price + ' compared with target ' + st.target + ' → ' + st.decision + '.', rows: [{ sheet: 'Decisions', cells: [st.company, st.price, st.target, st.decision] }], log: [L('INFO', tag + ' Scenario C: ' + st.price + ' vs target ' + st.target + ' → ' + st.decision)] });
+      }
+      // Scenario B
+      if (noTarget) {
+        step('scenB', { stock: st, branch: 'No', note: 'There\'s no alert line for HDFC Bank: it would be in the same missing row.' });
+      } else if (st.key === 'HDFC') {
+        step('scenB', { stock: st, branch: 'Yes', note: st.price + ' is below the alert line of ' + st.limit + '.' });
+        counts.alerts++;
+        step('bAlert', { stock: st, tone: 'warn', key: id === 'normal', note: 'The alert is shown on screen, written to the log and added to the Alerts sheet. It won\'t repeat until the price recovers above 880.', rows: [{ sheet: 'Alerts', cells: [st.company, st.price, 'below ' + st.limit, 'fell below'] }], log: ['        ******** ALERT ********', L('WARNING', tag + ' ALERT: ' + st.price + ' fell below ' + st.limit)] });
+      } else {
+        step('scenB', { stock: st, branch: 'No', note: st.price + ' hasn\'t crossed its alert line (' + st.dir + ' ' + st.limit + ').' });
+      }
+      // Save
+      step('save', { stock: st, note: 'Saving data\\output\\stock_market_results.xlsx.' });
+      if (id === 'locked') {
+        step('saveOk', { stock: st, branch: 'No', tone: 'error', note: 'The file is open in Excel, so Windows won\'t let the program write to it.', locked: true });
+        step('e_locked', { stock: st, tone: 'error', key: true, locked: true, note: 'WorkbookLockedError: the run stops with a clear message. (The exact handling is decided when file #17 is built.)', log: [L('ERROR', "WorkbookLockedError: Cannot save, close the file in Excel and run again (path='data/output/stock_market_results.xlsx')")] });
+        finishStop(st);
+        return S;
+      }
+      step('saveOk', { stock: st, branch: 'Yes', note: 'Saved.', log: [L('INFO', tag + ' Workbook saved')] });
+      step('more', { stock: st, branch: last ? 'No' : 'Yes', note: moreNote });
+    }
+
+    var c = counts;
+    step('summary', { note: c.readings + ' new readings, ' + c.decisions + ' decisions, ' + c.alerts + ' alert(s), ' + c.errors + ' error(s).', rows: [{ sheet: 'RunSummary', cells: [c.readings, c.decisions, c.alerts, c.errors] }], log: [L('INFO', 'Summary: ' + c.readings + ' new readings, ' + c.decisions + ' decisions, ' + c.alerts + ' alert(s), ' + c.errors + ' error(s)')] });
+    step('close', { note: 'Browser closed.', log: [L('INFO', 'Browser closed')] });
+    step('end', { end: 'finished', note: 'Done. The results are in data\\output\\stock_market_results.xlsx.', log: [L('INFO', 'Run finished (exit code 0)')] });
+    return S;
+  }
+
+  var SHEETS = {
+    PriceReadings: ['Company', 'Price', 'Change', 'Status'],
+    Decisions: ['Company', 'Price', 'Target', 'Decision'],
+    Alerts: ['Company', 'Price', 'Line', 'Message'],
+    RunSummary: ['Readings', 'Decisions', 'Alerts', 'Errors']
+  };
+
+  /* ======================= State ======================= */
+  var TABS = { setup: SETUP, run: RUN };
+  TABS.setup.byId = {}; TABS.run.byId = {};
+  [TABS.setup, TABS.run].forEach(function (tab) {
+    tab.nodes.forEach(function (n) { tab.byId[n.id] = n; });
+    tab.edgeByKey = {};
+    tab.edges.forEach(function (e) { tab.edgeByKey[e.from + '>' + e.to] = e; });
+  });
+
+  var state = { tab: 'setup', scenario: {}, steps: [], idx: 0, timer: null, selected: null, nodeEls: {}, edgeEls: {}, frameHeader: null };
+  state.scenario.setup = 'now';
+  state.scenario.run = 'normal';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var svg = $('flow'), wrapEl = $('flow-wrap'), tip = $('tip');
+
+  /* ======================= Drawing ======================= */
+  function box(n) {
+    var x = COLX[n.col], y = yOf(n.row), w, h;
+    if (n.type === 'decision') { w = DIA_W; h = DIA_H; }
+    else { w = RECT_W; h = n.type === 'term' ? TERM_H : RECT_H; }
+    return { x: x, y: y, w: w, h: h, top: y - h / 2, bottom: y + h / 2, left: x - w / 2, right: x + w / 2 };
+  }
+
+  function edgePath(tab, e) {
+    var f = box(tab.byId[e.from]), t = box(tab.byId[e.to]);
+    switch (e.route) {
+      case 'down': return 'M' + f.x + ',' + f.bottom + ' V' + t.top;
+      case 'right': return 'M' + f.right + ',' + f.y + ' H' + t.left;
+      case 'left': return 'M' + f.left + ',' + f.y + ' H' + t.right;
+      case 'downLeft': return 'M' + f.x + ',' + f.bottom + ' V' + t.y + ' H' + t.right;
+      case 'bus': return 'M' + f.right + ',' + f.y + ' H' + e.gx + ' V' + (t.y + (e.dy || 0)) + ' H' + t.right;
+      case 'loopLeft': return 'M' + f.left + ',' + f.y + ' H' + e.gx + ' V' + t.y + ' H' + t.left;
+      case 'rightDown': return 'M' + f.right + ',' + (f.y + (e.dy || 0)) + ' H' + t.x + ' V' + t.top;
+      case 'curve': return e.d(f, t);
+    }
+    return '';
+  }
+
+  function labelPos(tab, e) {
+    var f = box(tab.byId[e.from]);
+    if (e.lx) { return [e.lx, e.ly, e.la || 'middle']; }
+    if (e.route === 'down') { return [f.x + 10, f.bottom + 15, 'start']; }
+    if (e.route === 'loopLeft') { return [f.left - 8, f.y - 7, 'end']; }
+    return [f.right + 8, f.y - 7, 'start'];
+  }
+
+  function draw() {
+    var tab = TABS[state.tab];
+    while (svg.firstChild) { svg.removeChild(svg.firstChild); }
+    state.nodeEls = {}; state.edgeEls = {}; state.frameHeader = null;
+    var maxRow = 0;
+    tab.nodes.forEach(function (n) { if (n.row > maxRow) { maxRow = n.row; } });
+    var H = yOf(maxRow) + 64;
+    svg.setAttribute('viewBox', '0 0 ' + VBW + ' ' + H);
+
+    var defs = el('defs', {});
+    [['m-norm', 'var(--edge)'], ['m-vis', 'var(--soft)'], ['m-act', 'var(--blue)'], ['m-err', 'var(--red)'], ['m-sel', 'var(--text)']].forEach(function (m) {
+      var mk = el('marker', { id: m[0], viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' });
+      mk.setAttribute('markerWidth', 9); mk.setAttribute('markerHeight', 9);
+      var p = el('path', { d: 'M0 1 L10 5 L0 9 z' });
+      p.setAttribute('style', 'fill:' + m[1]);
+      mk.appendChild(p); defs.appendChild(mk);
+    });
+    svg.appendChild(defs);
+
+    tab.captions.forEach(function (c) { svg.appendChild(svgText(24, yOf(c[1]) + 4, c[0], 'caption', 'start')); });
+
+    tab.frames.forEach(function (fr) {
+      var top = yOf(fr.r0) - 56, bottom = yOf(fr.r1) + 46;
+      svg.appendChild(el('rect', { 'class': 'frame', x: 160, y: top, width: 692, height: bottom - top, rx: 12 }));
+      var h = el('text', { x: 172, y: top + 20, 'class': 'frame-h', 'text-anchor': 'start' });
+      var parts = ['Repeats for each stock: '];
+      h.appendChild(document.createTextNode(parts[0]));
+      STOCKS.forEach(function (s, i) {
+        var ts = el('tspan', { 'data-stock': s.key });
+        ts.textContent = s.company;
+        h.appendChild(ts);
+        if (i < STOCKS.length - 1) { h.appendChild(document.createTextNode(' → ')); }
+      });
+      svg.appendChild(h);
+      state.frameHeader = h;
+      var info = svgText(840, top + 20, 'Simplified: one pass per stock (why?)', 'frame-i', 'end');
+      info.setAttribute('tabindex', '0');
+      info.setAttribute('role', 'button');
+      info.addEventListener('click', function () { selectFrame(fr); });
+      info.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectFrame(fr); } });
+      svg.appendChild(info);
+    });
+
+    var edgeLayer = el('g', {}), nodeLayer = el('g', {});
+    svg.appendChild(edgeLayer); svg.appendChild(nodeLayer);
+
+    tab.edges.forEach(function (e) {
+      var key = e.from + '>' + e.to, d = edgePath(tab, e);
+      var g = el('g', {});
+      var path = el('path', { d: d, 'class': 'edge' });
+      var hit = el('path', { d: d, 'class': 'edge-hit' });
+      g.appendChild(path); g.appendChild(hit);
+      if (e.label) { var lp = labelPos(tab, e); g.appendChild(svgText(lp[0], lp[1], e.label, 'elbl', lp[2])); }
+      hit.addEventListener('click', function () { selectEdge(key); });
+      hit.addEventListener('mousemove', function (ev) { showTip(ev, plain(e.info)); });
+      hit.addEventListener('mouseleave', hideTip);
+      edgeLayer.appendChild(g);
+      state.edgeEls[key] = path;
+    });
+
+    tab.nodes.forEach(function (n) {
+      var b = box(n);
+      var g = el('g', { 'class': 'node type-' + n.type + ' st-' + statusOf(n), tabindex: 0, role: 'button', 'aria-label': n.label.replace('\n', ' ') });
+      var shape;
+      if (n.type === 'decision') {
+        shape = el('polygon', { 'class': 'shape', points: b.x + ',' + b.top + ' ' + b.right + ',' + b.y + ' ' + b.x + ',' + b.bottom + ' ' + b.left + ',' + b.y });
+      } else {
+        shape = el('rect', { 'class': 'shape', x: b.left, y: b.top, width: b.w, height: b.h, rx: n.type === 'term' ? b.h / 2 : 9 });
+      }
+      g.appendChild(shape);
+      var lines = n.label.split('\n');
+      if (n.type === 'decision') {
+        var y0 = b.y - (lines.length - 1) * 8 + 4;
+        lines.forEach(function (ln, i) { g.appendChild(svgText(b.x, y0 + i * 16, ln, 'dlbl')); });
+      } else if (n.sub) {
+        g.appendChild(svgText(b.x, b.y - 3, lines[0], 'lbl'));
+        g.appendChild(svgText(b.x, b.y + 13, n.sub, 'sub'));
+      } else {
+        g.appendChild(svgText(b.x, b.y + 5, lines[0], 'lbl'));
+      }
+      g.addEventListener('click', function () { selectNode(n.id); });
+      g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectNode(n.id); } });
+      g.addEventListener('mousemove', function (ev) { showTip(ev, n.info.tip || n.label.replace('\n', ' ')); });
+      g.addEventListener('mouseleave', hideTip);
+      nodeLayer.appendChild(g);
+      state.nodeEls[n.id] = g;
+    });
+  }
+
+  function plain(html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; }
+  function showTip(ev, text) {
+    if (!text) { return; }
+    tip.textContent = text; tip.hidden = false;
+    var x = ev.clientX + 14, y = ev.clientY + 14;
+    var r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) { x = ev.clientX - r.width - 14; }
+    if (y + r.height > window.innerHeight - 8) { y = ev.clientY - r.height - 14; }
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+
+  /* ======================= Rendering state ======================= */
+  function render(scrollTo) {
+    var tab = TABS[state.tab], steps = state.steps, k = state.idx, cur = steps[k];
+    var visitedN = {}, visitedE = {};
+    for (var i = 0; i <= k; i++) {
+      visitedN[steps[i].node] = true;
+      if (steps[i].prev) { visitedE[steps[i].prev + '>' + steps[i].node] = true; }
+    }
+    var activeEdge = cur.prev ? cur.prev + '>' + cur.node : null;
+    Object.keys(state.nodeEls).forEach(function (id) {
+      var g = state.nodeEls[id];
+      g.classList.toggle('visited', !!visitedN[id]);
+      g.classList.toggle('active', id === cur.node);
+      g.classList.toggle('selected', state.selected && state.selected.kind === 'node' && state.selected.id === id && id !== cur.node);
+    });
+    Object.keys(state.edgeEls).forEach(function (key) {
+      var p = state.edgeEls[key], e = tab.edgeByKey[key];
+      p.classList.toggle('visited', !!visitedE[key]);
+      p.classList.toggle('active', key === activeEdge);
+      p.classList.toggle('err', key === activeEdge && (cur.tone === 'error' || !!e.err));
+      p.classList.toggle('selected', !!(state.selected && state.selected.kind === 'edge' && state.selected.id === key));
+    });
+    if (state.frameHeader) {
+      var curStock = cur.stock ? cur.stock.key : null;
+      Array.prototype.forEach.call(state.frameHeader.querySelectorAll('tspan'), function (ts) {
+        ts.setAttribute('class', ts.getAttribute('data-stock') === curStock ? 'cur' : '');
+      });
+    }
+
+    // progress + buttons
+    $('prog-text').textContent = 'Step ' + (k + 1) + ' of ' + steps.length;
+    $('prog-bar').style.width = ((k + 1) / steps.length * 100) + '%';
+    $('btn-back').disabled = k === 0;
+    $('btn-next').disabled = k === steps.length - 1;
+    $('btn-key').disabled = keyIndex() < 0;
+
+    // right-now card
+    var now = $('now');
+    now.className = 'card now' + (cur.end === 'finished' ? ' t-done' : cur.tone === 'error' ? ' t-error' : cur.tone === 'warn' ? ' t-warn' : '');
+    var n = tab.byId[cur.node];
+    $('now-h').textContent = 'Right now · step ' + (k + 1) + ' of ' + steps.length;
+    $('now-t').innerHTML = '<b>' + esc(n.label.replace('\n', ' ')) + '</b><br>' + esc(cur.note);
+    $('now-stock').textContent = cur.stock ? 'Stock: ' + cur.stock.company + ' (' + (STOCKS.indexOf(cur.stock) + 1) + ' of 3)' : '';
+
+    renderConsole(k);
+    if (state.tab === 'setup') { renderFolder(k); } else { renderWorkbook(k); }
+    renderDetail();
+    if (scrollTo) { scrollToNode(cur.node); }
+  }
+
+  function renderConsole(k) {
+    var out = [], steps = state.steps;
+    for (var i = 0; i <= k; i++) {
+      steps[i].log.forEach(function (line) {
+        var cls = '';
+        if (line.charAt(0) === '>') { cls = 'c-cmd'; }
+        else if (/ ERROR |Traceback|ModuleNotFoundError/.test(line)) { cls = 'c-err'; }
+        else if (/ WARNING |ALERT/.test(line)) { cls = 'c-warn'; }
+        if (i === k) { cls += ' c-new'; }
+        out.push('<span class="' + cls + '">' + esc(line) + '</span>');
+      });
+    }
+    var c = $('console');
+    c.innerHTML = out.length ? out.join('\n') : '<span class="c-cmd">(nothing typed yet)</span>';
+    c.scrollTop = c.scrollHeight;
+  }
+
+  function renderFolder(k) {
+    var have = {}, fresh = {}, steps = state.steps;
+    for (var i = 0; i <= k; i++) { steps[i].adds.forEach(function (a) { have[a] = true; if (i === k) { fresh[a] = true; } }); }
+    var html = '<ul class="tree">';
+    FOLDER.forEach(function (f) {
+      var shown = f.always || have[f.id];
+      if (f.id === 'pth' && !shown) { return; }
+      var pad = new Array(f.d + 1).join('   ') + (f.d ? '└ ' : '');
+      var cls = fresh[f.id] ? 'new' : (shown ? '' : 'ghost');
+      var tag = f.tag ? '<span class="tag">' + esc(f.tag) + (fresh[f.id] ? ' · new' : '') + '</span>' : (fresh[f.id] ? '<span class="tag">new</span>' : '');
+      html += '<li class="' + cls + '">' + esc(pad + f.t) + (shown ? tag : '<span class="tag">not yet</span>') + '</li>';
+    });
+    var cs = have.chrome ? (fresh.chrome ? 'new' : '') : 'ghost';
+    html += '<li class="outside ' + cs + '">' + esc('Your user folder: AppData\\Local\\ms-playwright\\chromium-…') + '<span class="tag">' + (have.chrome ? 'the browser itself' + (fresh.chrome ? ' · new' : '') : 'not yet') + '</span></li>';
+    html += '</ul>';
+    $('panel2').innerHTML = html;
+  }
+
+  function renderWorkbook(k) {
+    var rows = { PriceReadings: [], Decisions: [], Alerts: [], RunSummary: [] }, locked = false, steps = state.steps;
+    for (var i = 0; i <= k; i++) {
+      steps[i].rows.forEach(function (r) { rows[r.sheet].push({ cells: r.cells, fresh: i === k }); });
+      if (steps[i].locked) { locked = true; }
+    }
+    var html = '<div class="sheet-h" style="margin-bottom:8px"><span style="color:var(--soft);font-weight:700">data\\output\\stock_market_results.xlsx</span></div>';
+    if (locked) { html += '<div class="wb-warn">⚠ Not saved: the file is open in Excel (WorkbookLockedError).</div>'; }
+    Object.keys(SHEETS).forEach(function (name) {
+      var list = rows[name];
+      html += '<div class="sheet"><div class="sheet-h">' + name + '<span>' + list.length + ' row' + (list.length === 1 ? '' : 's') + '</span></div>';
+      if (!list.length) { html += '<div class="empty">Empty: rows appear as the run writes them.</div>'; }
+      else {
+        html += '<table><thead><tr>' + SHEETS[name].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+        list.forEach(function (r) { html += '<tr class="' + (r.fresh ? 'new' : '') + '">' + r.cells.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+    });
+    $('panel2').innerHTML = html;
+  }
+
+  /* ======================= Detail panel ======================= */
+  function chip(text, color) { return '<span class="chip" style="--c:' + color + '">' + text + '</span>'; }
+  function list(items) { return '<ul>' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+
+  function renderDetail() {
+    var tab = TABS[state.tab], sel = state.selected, d = $('detail'), html = '';
+    if (!sel) { sel = { kind: 'node', id: state.steps[state.idx].node }; }
+    if (sel.kind === 'frame') {
+      html = '<div class="eyebrow">Loop</div><h2>' + sel.info.title + '</h2><p>' + sel.info.what + '</p>';
+      d.innerHTML = html; return;
+    }
+    if (sel.kind === 'edge') {
+      var e = tab.edgeByKey[sel.id], a = tab.byId[e.from], b = tab.byId[e.to];
+      html = '<div class="eyebrow">Arrow</div><h2>' + esc(a.label.replace('\n', ' ')) + ' → ' + esc(b.label.replace('\n', ' ')) + '</h2>';
+      if (e.label) { html += chip(esc(e.label === 'bug' ? 'only when there\'s a bug' : 'when the answer is ' + e.label), e.label === 'No' || e.label === 'bug' ? 'var(--red)' : 'var(--green)'); }
+      html += '<p>' + e.info + '</p>';
+      html += '<div class="branches"><button type="button" class="btn" data-goto="' + esc(e.from) + '">Open "' + esc(a.label.replace('\n', ' ')) + '"</button><button type="button" class="btn" data-goto="' + esc(e.to) + '">Open "' + esc(b.label.replace('\n', ' ')) + '"</button></div>';
+      d.innerHTML = html; wireDetail(); return;
+    }
+    var n = tab.byId[sel.id], info = n.info, st = statusOf(n);
+    var kind = { step: 'Step', decision: 'Decision', term: 'Start / end', error: 'Error' }[n.type];
+    html = '<div class="eyebrow">' + kind + (n.sub && n.type !== 'error' ? ' · ' + esc(n.sub) : '') + '</div>';
+    html += '<h2>' + esc(n.label.replace('\n', ' ')) + '</h2>';
+    if (n.type === 'error') {
+      if (info.python) { html += chip('Python\'s own error, not one of ours', 'var(--red)'); }
+      else {
+        html += chip('Defined in exceptions.py · built ✓', 'var(--green)');
+        if (info.raisedBy) { html += chip('Raised by ' + info.raisedBy[0] + ' · planned (#' + info.raisedBy[1] + ')', 'var(--muted)'); }
+      }
+    } else if (n.art != null) {
+      var label = { built: 'Built ✓ · file #' + n.art, next: 'Next to build · file #' + n.art, planned: 'Planned · file #' + n.art }[st];
+      var color = { built: 'var(--green)', next: 'var(--amber)', planned: 'var(--muted)' }[st];
+      html += chip(label, color);
+    } else {
+      html += chip('How Python works · no file of ours', 'var(--blue)');
+    }
+    html += '<p>' + (info.what || '') + '</p>';
+    html += '<dl class="facts">';
+    if (info.reads && info.reads.length) { html += '<dt>Reads</dt><dd>' + list(info.reads) + '</dd>'; }
+    if (info.makes && info.makes.length) { html += '<dt>' + (n.id === 'site' ? 'What we found' : 'Produces') + '</dt><dd>' + list(info.makes) + '</dd>'; }
+    if (info.yes) { html += '<dt>If yes</dt><dd>' + info.yes + '</dd>'; }
+    if (info.no) { html += '<dt>If no</dt><dd>' + info.no + '</dd>'; }
+    if (info.wrong && info.wrong.length) { html += '<dt>What can go wrong</dt><dd>' + list(info.wrong) + '</dd>'; }
+    if (info.fix) { html += '<dt>How to fix it</dt><dd>' + info.fix + '</dd>'; }
+    html += '</dl>';
+    if (info.like) { html += '<div class="like"><b>Like:</b> ' + info.like + '</div>'; }
+
+    var demos = tab.demos[n.id];
+    if (demos) {
+      html += '<div class="branches">';
+      ['Yes', 'No'].forEach(function (br) {
+        if (!demos[br]) { return; }
+        var scn = tab.scenarios.filter(function (s) { return s.id === demos[br]; })[0];
+        html += '<button type="button" class="btn" data-demo="' + br + '">Show the ' + br + ' path <span style="color:var(--muted)">(' + esc(scn.name) + ')</span></button>';
+      });
+      html += '</div>';
+    }
+    var links = [];
+    if (IS_LOCAL && info.guide) { links.push('<a href="../learning_guide.html#' + info.guide + '" target="_blank" rel="noopener">Open in the learning guide ↗</a>'); }
+    if (IS_LOCAL && info.page) { links.push('<a href="python_packaging_flow.html" target="_blank" rel="noopener">Open the packaging diagram page ↗</a>'); }
+    if (links.length) { html += '<div class="links">' + links.join('') + '</div>'; }
+    d.innerHTML = html;
+    wireDetail(n.id);
+  }
+
+  function wireDetail(nodeId) {
+    var d = $('detail');
+    Array.prototype.forEach.call(d.querySelectorAll('[data-goto]'), function (b) {
+      b.addEventListener('click', function () { selectNode(b.getAttribute('data-goto')); });
+    });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-demo]'), function (b) {
+      b.addEventListener('click', function () { showBranch(nodeId, b.getAttribute('data-demo')); });
+    });
+  }
+
+  /* ======================= Actions ======================= */
+  function selectNode(id) { state.selected = { kind: 'node', id: id }; render(false); scrollToNode(id); }
+  function selectEdge(key) { state.selected = { kind: 'edge', id: key }; render(false); }
+  function selectFrame(fr) { state.selected = { kind: 'frame', info: fr.info }; render(false); }
+
+  function scrollToNode(id) {
+    var n = TABS[state.tab].byId[id]; if (!n) { return; }
+    var scale = svg.getBoundingClientRect().width / VBW;
+    var target = yOf(n.row) * scale - wrapEl.clientHeight / 2;
+    wrapEl.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+  }
+
+  function loadScenario(scnId, keepIdx) {
+    stopAuto();
+    var tab = TABS[state.tab];
+    state.scenario[state.tab] = scnId;
+    var scn = tab.scenarios.filter(function (s) { return s.id === scnId; })[0];
+    state.steps = tab.build(scn);
+    state.idx = keepIdx || 0;
+    state.selected = null;
+    $('scenario').value = scnId;
+    $('scn-desc').textContent = scn.desc;
+  }
+
+  function showBranch(nodeId, branch) {
+    var tab = TABS[state.tab], scnId = tab.demos[nodeId][branch];
+    loadScenario(scnId);
+    var at = -1;
+    for (var i = 0; i < state.steps.length; i++) {
+      if (state.steps[i].node === nodeId && state.steps[i].branch === branch) { at = i; break; }
+    }
+    state.idx = at >= 0 ? Math.min(at + 1, state.steps.length - 1) : 0;
+    render(true);
+  }
+
+  function keyIndex() {
+    for (var i = 0; i < state.steps.length; i++) { if (state.steps[i].key) { return i; } }
+    return -1;
+  }
+
+  function go(delta) {
+    var n = state.idx + delta;
+    if (n < 0 || n >= state.steps.length) { return false; }
+    state.idx = n; state.selected = null; render(true); return true;
+  }
+
+  function delay() { return 2200 - Number($('speed').value); }
+  function startAuto() {
+    if (state.idx >= state.steps.length - 1) { state.idx = 0; }
+    $('btn-auto').textContent = '❚❚ Pause';
+    var tick = function () {
+      if (!go(1)) { stopAuto(); return; }
+      if (state.idx >= state.steps.length - 1) { stopAuto(); return; }
+      state.timer = setTimeout(tick, delay());
+    };
+    state.timer = setTimeout(tick, Math.min(delay(), 500));
+  }
+  function stopAuto() {
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    $('btn-auto').textContent = '▶ Run automatically';
+  }
+
+  function switchTab(name) {
+    stopAuto();
+    state.tab = name;
+    ['setup', 'run'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', String(t === name)); });
+    var tab = TABS[name], sel = $('scenario');
+    sel.innerHTML = tab.scenarios.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
+    $('p1-title').textContent = tab.p1;
+    $('p2-title').textContent = tab.p2;
+    draw();
+    loadScenario(state.scenario[name]);
+    wrapEl.scrollTop = 0;
+    render(false);
+  }
+
+  /* ======================= Wiring ======================= */
+  $('btn-next').addEventListener('click', function () { stopAuto(); go(1); });
+  $('btn-back').addEventListener('click', function () { stopAuto(); go(-1); });
+  $('btn-reset').addEventListener('click', function () { stopAuto(); state.idx = 0; state.selected = null; wrapEl.scrollTop = 0; render(false); });
+  $('btn-auto').addEventListener('click', function () { if (state.timer) { stopAuto(); } else { startAuto(); } });
+  $('btn-key').addEventListener('click', function () { stopAuto(); var i = keyIndex(); if (i >= 0) { state.idx = i; state.selected = null; render(true); } });
+  $('scenario').addEventListener('change', function (ev) { loadScenario(ev.target.value); wrapEl.scrollTop = 0; render(false); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+  });
+  document.addEventListener('keydown', function (ev) {
+    var tg = ev.target.tagName;
+    if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') { return; }
+    if (tg === 'BUTTON' && (ev.key === ' ' || ev.key === 'Enter')) { return; }
+    if (ev.key === 'ArrowRight') { ev.preventDefault(); stopAuto(); go(1); }
+    else if (ev.key === 'ArrowLeft') { ev.preventDefault(); stopAuto(); go(-1); }
+    else if (ev.key === ' ') { ev.preventDefault(); if (state.timer) { stopAuto(); } else { startAuto(); } }
+    else if (ev.key === 'Home') { ev.preventDefault(); stopAuto(); state.idx = 0; state.selected = null; render(true); }
+  });
+
+  /* ======================= Dark / Light mode + background slider ======================= */
+  (function () {
+    // Each mode remembers its own darkness setting. The dark one is shared with the other project pages.
+    var KEYS = { dark: 'stockGuide.bgLightness', light: 'stockGuide.bgLightness.light' };
+    var THEME_KEY = 'stockGuide.theme', DEF = 16, MIN = 10, MAX = 26;
+    var root = document.documentElement, slider = $('bg-slider'), out = $('bg-val');
+    var modeButtons = document.querySelectorAll('.seg [data-mode]');
+    function clamp(v) { v = Math.round(Number(v)); return isNaN(v) ? DEF : Math.min(MAX, Math.max(MIN, v)); }
+    function mode() { return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+    function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+    function write(key, v) { try { localStorage.setItem(key, v); } catch (e) {} }
+    function setLevel(v, save) {
+      v = clamp(v);
+      root.style.setProperty('--l', v);
+      slider.value = v;
+      var d = v - DEF;
+      out.textContent = d === 0 ? 'Default' : (d < 0 ? 'Darker \u2212' + (-d) : 'Lighter +' + d);
+      if (save) { write(KEYS[mode()], v); }
+    }
+    function setMode(m, save) {
+      m = m === 'light' ? 'light' : 'dark';
+      root.setAttribute('data-theme', m);
+      Array.prototype.forEach.call(modeButtons, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === m)); });
+      var saved = read(KEYS[m]);
+      setLevel(saved !== null ? saved : DEF, false);
+      if (save) { write(THEME_KEY, m); }
+    }
+    setMode(mode(), false);
+    Array.prototype.forEach.call(modeButtons, function (b) {
+      b.addEventListener('click', function () { setMode(b.getAttribute('data-mode'), true); });
+    });
+    slider.addEventListener('input', function () { setLevel(slider.value, true); });
+    $('bg-reset').addEventListener('click', function () { setLevel(DEF, true); });
+    window.addEventListener('storage', function (e) {
+      if (e.key === THEME_KEY && e.newValue) { setMode(e.newValue, false); }
+      else if (e.key === KEYS[mode()] && e.newValue !== null) { setLevel(e.newValue, false); }
+    });
+  })();
+
+  switchTab('setup');
+})();
+</script>
+</body>
+</html>
