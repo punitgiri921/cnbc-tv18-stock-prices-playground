@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Stock Automation Playground</title>
-<meta name="description" content="Step through how the stock automation project is set up and how a run works. Click any box, diamond or arrow to see what it does.">
+<meta name="description" content="Step through how the stock automation project is set up and how one run works. Click any box, diamond or arrow to see what it does.">
 <style>
   :root {
     color-scheme: dark;
@@ -302,8 +302,8 @@
   function statusOf(n) {
     if (n.status) { return n.status; }
     if (n.art == null) { return 'concept'; }
-    if (n.art <= 8) { return 'built'; }
-    if (n.art === 9) { return 'next'; }
+    if (n.art <= 9) { return 'built'; }
+    if (n.art === 10) { return 'next'; }
     return 'planned';
   }
   function el(name, attrs) {
@@ -332,7 +332,7 @@
   var SETUP = {
     title: 'Setting up the project',
     p1: 'What you type', p2: 'Project folder',
-    captions: [['START', 0], ['TOOLBOX', 1], ['RESEARCH', 5], ['PROJECT FILES', 6], ['OPTIONAL', 11], ["WHAT'S NEXT", 13]],
+    captions: [['START', 0], ['TOOLBOX', 1], ['RESEARCH', 5], ['PROJECT FILES', 6], ['OPTIONAL', 12], ["WHAT'S NEXT", 14]],
     frames: [],
     nodes: [
       N('sys', 0, 0, 'term', 'Python 3.13 on your computer', 'shared by every project', null, {
@@ -395,7 +395,7 @@
       N('config', 0, 7, 'step', 'config/config.json: settings', 'config.json · file #5', 5, {
         tip: 'All technical settings in one place.',
         what: 'All technical settings in one place: the 3 stocks and their page links, the selectors (where each value sits on the page), timings and file paths. If the website changes, you edit a setting, not the code.',
-        makes: ['3 stocks: Reliance Industries, TCS, HDFC Bank', '5 selectors, e.g. <code>span.stock_price</code>', '10-second intervals, headless browser'],
+        makes: ['3 stocks: Reliance Industries, TCS, HDFC Bank', '5 selectors, e.g. <code>span.stock_price</code>', '10-second intervals, headless browser', 'A note at the top (<code>"_comment"</code>): NSE, INR and local alerts only (decision 0.2). Don\'t switch to BSE until the rest of the program supports it.'],
         like: 'A TV\'s settings menu: change the picture without opening the TV.',
         guide: 'art-05'
       }),
@@ -420,33 +420,40 @@
         like: 'A shop\'s CCTV: a live view on the monitor and a recording you can rewind later. When the disk fills up, the oldest footage is deleted.',
         guide: 'art-08'
       }),
-      N('installE', 0, 11, 'decision', 'Run pip install -e . ?', 'optional · any time after file #6', null, {
+      N('loader', 0, 11, 'step', 'config_loader.py: the inspector', 'config_loader.py · file #9', 9, {
+        tip: 'Reads config.json and checks every setting before the browser opens.',
+        what: 'Reads <code>config\\config.json</code> and checks every setting: is it there, is it the right kind (number, text, true/false), and is the value sensible? The first mistake stops the run with one clear <code>ConfigError</code> naming the exact setting. It only reads the file, never changes it.',
+        makes: ['<code>load_config()</code>: returns the settings once every check has passed', 'e.g. <code>ConfigError: Setting must be above 0 (key=\'scenario_a.reading_interval_seconds\', value=0)</code>', 'NSE, INR and local alerts only (decision 0.2). Don\'t switch to BSE until the rest of the program supports it.'],
+        like: 'A pilot\'s pre-flight checklist: problems are found on the ground, not in the air.',
+        guide: 'art-09'
+      }),
+      N('installE', 0, 12, 'decision', 'Run pip install -e . ?', 'optional · any time after file #6', null, {
         tip: 'Optional: a shortcut so the package can be imported from anywhere.',
-        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.<br><br>pip reads <code>pyproject.toml</code> to learn the name and where the code lives, and the shortcut points to the package folder. So it can be run any time after <code>__init__.py</code> (file #6) exists. It sits after file #8 only because that\'s where your project is today. Files added later are picked up automatically, with no need to run it again.',
+        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.<br><br>pip reads <code>pyproject.toml</code> to learn the name and where the code lives, and the shortcut points to the package folder. So it can be run any time after <code>__init__.py</code> (file #6) exists. It sits after file #9 only because that\'s where your project is today. Files added later are picked up automatically, with no need to run it again.',
         yes: 'A shortcut (.pth file) is added; your code edits work straight away.',
         no: 'Nothing changes; pytest still finds src\\ through pyproject.toml.',
         like: 'A desktop shortcut to a folder, instead of a photocopy of it.',
         page: true
       }),
-      N('yesE', 0, 12, 'step', 'Shortcut added to site-packages', '__editable__ … .pth', null, {
+      N('yesE', 0, 13, 'step', 'Shortcut added to site-packages', '__editable__ … .pth', null, {
         tip: 'site-packages now points to src\\.',
         what: 'site-packages now holds a small text file ending in <code>.pth</code> that points to <code>src\\</code>. Python reads it at startup. Nothing is copied, so your edits take effect immediately.',
         makes: ['<code>__editable__.moneycontrol_automation-0.1.0.pth</code>'],
         like: 'A desktop shortcut: open it and you\'re in the real folder.',
         page: true
       }),
-      N('noE', 1, 11, 'step', 'Not yet (your setup now)', 'pytest uses pythonpath = ["src"]', null, {
+      N('noE', 1, 12, 'step', 'Not yet (your setup now)', 'pytest uses pythonpath = ["src"]', null, {
         tip: 'You haven\'t run it, and that\'s fine for now.',
         what: 'You haven\'t run it, and that\'s fine for now: pytest already finds <code>src\\</code> through pyproject.toml. You\'ll want it once <code>main.py</code> (file #26) exists.',
         page: true
       }),
-      N('next', 0, 13, 'step', 'Next: config_loader.py', 'config_loader.py · file #9', 9, {
-        tip: 'The next file to build: it reads and checks the settings.',
-        what: 'The next file in the one-at-a-time gate. It reads <code>config\\config.json</code> and checks every setting before the browser opens, so a wrong setting stops the run early with a clear <code>ConfigError</code>.',
-        like: 'Checking a TV\'s settings menu before you start watching.',
+      N('next', 0, 14, 'step', 'Next: test_config_and_foundation.py', 'tests\\ · file #10', 10, {
+        tip: 'The next file to build: automatic tests for the files built so far.',
+        what: 'The next file in the one-at-a-time gate: <code>tests\\test_config_and_foundation.py</code>. pytest will run it to prove, automatically and in seconds, that bad settings are caught cleanly and that the errors and the diary behave as they should.',
+        like: 'A fire drill: you check the alarms work before a real fire.',
         guide: 'sec-roadmap'
       }),
-      N('planned', 0, 14, 'term', 'Files #10 – #28', '19 files to go, one at a time', 10, {
+      N('planned', 0, 15, 'term', 'Files #11 – #28', '18 files to go, one at a time', 11, {
         tip: 'The rest of the roadmap.',
         what: 'price_parser, browser, scraper, the targets file, the Excel handler, notifications, the three scenarios, main.py, tests and the README. Each one is built, checked, explained and quizzed, one at a time.',
         guide: 'sec-roadmap'
@@ -468,15 +475,16 @@
       E('config', 'init', 'down', null, 'Settings ready. Now create the code folder and mark it as a package.'),
       E('init', 'exc', 'down', null, 'The package exists. The first real module defines its warning lights.'),
       E('exc', 'logger', 'down', null, 'The warning lights exist. Next comes the diary, which writes down everything that happens.'),
-      E('logger', 'installE', 'down', null, 'Files #1 to #8 are in place. There\'s one optional step.'),
+      E('logger', 'loader', 'down', null, 'The diary is ready. Next comes the inspector, which checks every setting before a run.'),
+      E('loader', 'installE', 'down', null, 'Files #1 to #9 are in place. There\'s one optional step.'),
       E('installE', 'yesE', 'down', 'Yes', 'Add the shortcut to site-packages.'),
       E('installE', 'noE', 'right', 'No', 'Skip it for now. This is your current setup.'),
       E('yesE', 'next', 'down', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
       E('noE', 'next', 'downLeft', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
-      E('next', 'planned', 'down', null, 'After config_loader.py, the rest of the roadmap, still one file at a time.')
+      E('next', 'planned', 'down', null, 'After the tests, the rest of the roadmap, still one file at a time.')
     ],
     scenarios: [
-      { id: 'now', name: 'Your setup (as it is now)', desc: 'Everything you\'ve built so far, files #1 to #8. You haven\'t run pip install -e . yet.' },
+      { id: 'now', name: 'Your setup (as it is now)', desc: 'Everything you\'ve built so far, files #1 to #9. You haven\'t run pip install -e . yet.' },
       { id: 'withE', name: 'With pip install -e .', desc: 'The same setup, plus the optional shortcut. Watch the project folder panel change.' }
     ],
     demos: { installE: { Yes: 'withE', No: 'now' } },
@@ -503,6 +511,7 @@
     step('init', { note: 'Created the code folder and its door label.', adds: ['src', 'init'], log: ['src\\moneycontrol_automation\\__init__.py saved'] });
     step('exc', { note: 'Added the 11 named errors.', adds: ['exc'], log: ['src\\moneycontrol_automation\\exceptions.py saved'] });
     step('logger', { note: 'Added the diary. Once a run starts, it writes to the screen and to logs\\automation.log.', adds: ['logger'], log: ['src\\moneycontrol_automation\\logger.py saved'] });
+    step('loader', { note: 'Added the settings inspector. It checks config.json before every run and names the exact setting if one is wrong.', adds: ['loader'], log: ['src\\moneycontrol_automation\\config_loader.py saved'] });
     if (s.id === 'withE') {
       step('installE', { branch: 'Yes', note: 'You decided to add the shortcut.' });
       step('yesE', { key: true, note: 'A .pth shortcut now points to src\\. Look at site-packages in the folder panel.', adds: ['pth'], log: ['> .venv\\Scripts\\python.exe -m pip install -e .', 'Successfully installed moneycontrol-automation-0.1.0'] });
@@ -510,8 +519,8 @@
       step('installE', { branch: 'No', note: 'Skipped for now.' });
       step('noE', { key: true, note: 'Nothing changes in site-packages. pytest still finds src\\ through pyproject.toml.', log: ['(pip install -e . not run, which is fine for now)'] });
     }
-    step('next', { note: 'Your gate: file #9, config_loader.py, is next.' });
-    step('planned', { end: 'finished', tone: 'ok', note: '19 more files to go, one at a time.' });
+    step('next', { note: 'Your gate: file #10, tests\\test_config_and_foundation.py, is next.' });
+    step('planned', { end: 'finished', tone: 'ok', note: '18 more files to go, one at a time.' });
     return S;
   }
 
@@ -532,7 +541,8 @@
     { id: 'src', d: 1, t: 'src\\moneycontrol_automation\\' },
     { id: 'init', d: 2, t: '__init__.py', tag: '#6' },
     { id: 'exc', d: 2, t: 'exceptions.py', tag: '#7' },
-    { id: 'logger', d: 2, t: 'logger.py', tag: '#8' }
+    { id: 'logger', d: 2, t: 'logger.py', tag: '#8' },
+    { id: 'loader', d: 2, t: 'config_loader.py', tag: '#9' }
   ];
 
   /* ===================================================================
@@ -582,20 +592,20 @@
       }),
       N('config', 0, 4, 'step', 'Load the settings', 'config_loader.py · file #9', 9, {
         tip: 'Reads config.json.',
-        what: 'Reads <code>config\\config.json</code>: the 3 stocks, their page links, the selectors, timings and file paths.',
+        what: 'Reads <code>config\\config.json</code>: the 3 stocks, their page links, the selectors, timings and file paths. A missing file or a broken comma already stops here, with the line and column of the mistake.',
         reads: ['<code>config\\config.json</code> (file #5, built ✓)'],
         makes: ['The settings, ready for every other file'],
         wrong: ['ConfigError'],
-        like: 'Checking a TV\'s settings menu before you start watching.',
-        guide: 'art-05'
+        like: 'Taking the checklist out before a flight.',
+        guide: 'art-09'
       }),
       N('configOk', 0, 5, 'decision', 'Settings valid?', null, 9, {
         tip: 'Check the settings before opening the browser.',
-        what: 'Checks the settings <b>before</b> opening the browser: 3 stocks, every selector filled in, intervals above 0. Checking early avoids a half-finished run.',
-        yes: 'Carry on.',
-        no: 'ConfigError, and the run stops before the browser opens.',
+        what: 'Checks every setting <b>before</b> opening the browser: each one is there and the right kind (a number, text, or true/false without quotes), the stocks are on NSE in INR and listed once, every selector is filled in, and the waits are above 0. It stops at the first problem. Checking early avoids a half-finished run.',
+        yes: 'Carry on. The log says <code>Settings loaded: 3 stocks, 5 selectors</code>.',
+        no: 'ConfigError naming the exact setting, and the run stops before the browser opens.',
         like: 'A pilot\'s checklist: problems are found on the ground, not in the air.',
-        guide: 'art-05'
+        guide: 'art-09'
       }),
       N('e_config', 1, 5, 'error', 'ConfigError → run stops', 'defined in exceptions.py ✓', null, {
         tip: 'Bad settings: stop straight away.',
@@ -970,7 +980,7 @@
       step('e_config', { tone: 'error', key: true, end: 'stopped', note: 'ConfigError stopped the run. The browser was never opened, so there\'s nothing to clean up.', log: [L('ERROR', "ConfigError: Setting must be above 0 (key='scenario_a.reading_interval_seconds', value=0)"), L('INFO', 'Run stopped (exit code 1)')] });
       return S;
     }
-    step('configOk', { branch: 'Yes', note: '3 stocks, 5 selectors, all intervals above 0.', log: [L('INFO', 'Settings loaded: 3 stocks, 5 selectors')] });
+    step('configOk', { branch: 'Yes', note: '3 stocks, 5 selectors, all intervals above 0.', log: [L('INFO', 'Settings loaded: 3 stocks, 5 selectors (config\\config.json)')] });
     step('targets', { note: 'Reading config\\stock_targets.xlsx.' });
     if (id === 'noTargets') {
       step('targetsOk', { branch: 'No', tone: 'error', note: 'config\\stock_targets.xlsx doesn\'t exist.' });
@@ -1367,7 +1377,12 @@
       if (info.python) { html += chip('Python\'s own error, not one of ours', 'var(--red)'); }
       else {
         html += chip('Defined in exceptions.py · built ✓', 'var(--green)');
-        if (info.raisedBy) { html += chip('Raised by ' + info.raisedBy[0] + ' · planned (#' + info.raisedBy[1] + ')', 'var(--muted)'); }
+        if (info.raisedBy) {
+          var rst = statusOf({ art: info.raisedBy[1] });
+          var rtext = { built: 'built ✓', next: 'next to build', planned: 'planned' }[rst];
+          var rcolor = { built: 'var(--green)', next: 'var(--amber)', planned: 'var(--muted)' }[rst];
+          html += chip('Raised by ' + info.raisedBy[0] + ' · ' + rtext + ' (#' + info.raisedBy[1] + ')', rcolor);
+        }
       }
     } else if (n.art != null) {
       var label = { built: 'Built ✓ · file #' + n.art, next: 'Next to build · file #' + n.art, planned: 'Planned · file #' + n.art }[st];
