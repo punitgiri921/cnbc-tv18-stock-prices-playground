@@ -302,8 +302,8 @@
   function statusOf(n) {
     if (n.status) { return n.status; }
     if (n.art == null) { return 'concept'; }
-    if (n.art <= 7) { return 'built'; }
-    if (n.art === 8) { return 'next'; }
+    if (n.art <= 8) { return 'built'; }
+    if (n.art === 9) { return 'next'; }
     return 'planned';
   }
   function el(name, attrs) {
@@ -332,7 +332,7 @@
   var SETUP = {
     title: 'Setting up the project',
     p1: 'What you type', p2: 'Project folder',
-    captions: [['START', 0], ['TOOLBOX', 1], ['RESEARCH', 5], ['PROJECT FILES', 6], ['OPTIONAL', 10], ["WHAT'S NEXT", 12]],
+    captions: [['START', 0], ['TOOLBOX', 1], ['RESEARCH', 5], ['PROJECT FILES', 6], ['OPTIONAL', 11], ["WHAT'S NEXT", 13]],
     frames: [],
     nodes: [
       N('sys', 0, 0, 'term', 'Python 3.13 on your computer', 'shared by every project', null, {
@@ -413,35 +413,42 @@
         like: 'Separate warning lights in a car (low fuel, low oil), all wired to one dashboard the driver watches.',
         guide: 'art-07'
       }),
-      N('installE', 0, 10, 'decision', 'Run pip install -e . ?', 'optional · any time after file #6', null, {
+      N('logger', 0, 10, 'step', 'logger.py: the diary', 'logger.py · file #8', 8, {
+        tip: 'Writes down what happens, on the screen and in a log file.',
+        what: 'Gives the program a diary. Each line goes to the screen and, with the date and the name of the file that wrote it, to <code>logs\\automation.log</code>. Just importing it does nothing: the <code>logs\\</code> folder is only made when a run starts.',
+        makes: ['<code>setup_logging()</code>: called once at the start of a run', '<code>get_logger(__name__)</code>: used by every other file', '<code>logs\\automation.log</code>, once a run starts: a fresh file at about 1 MB, and the 3 newest old files are kept'],
+        like: 'A shop\'s CCTV: a live view on the monitor and a recording you can rewind later. When the disk fills up, the oldest footage is deleted.',
+        guide: 'art-08'
+      }),
+      N('installE', 0, 11, 'decision', 'Run pip install -e . ?', 'optional · any time after file #6', null, {
         tip: 'Optional: a shortcut so the package can be imported from anywhere.',
-        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.<br><br>pip reads <code>pyproject.toml</code> to learn the name and where the code lives, and the shortcut points to the package folder. So it can be run any time after <code>__init__.py</code> (file #6) exists. It sits after file #7 only because that\'s where your project is today. Files added later are picked up automatically, with no need to run it again.',
+        what: 'Optional. Adds a small shortcut in site-packages pointing to <code>src\\</code>, so <code>import moneycontrol_automation</code> works from anywhere. <code>-e</code> means editable: a shortcut, not a copy.<br><br>pip reads <code>pyproject.toml</code> to learn the name and where the code lives, and the shortcut points to the package folder. So it can be run any time after <code>__init__.py</code> (file #6) exists. It sits after file #8 only because that\'s where your project is today. Files added later are picked up automatically, with no need to run it again.',
         yes: 'A shortcut (.pth file) is added; your code edits work straight away.',
         no: 'Nothing changes; pytest still finds src\\ through pyproject.toml.',
         like: 'A desktop shortcut to a folder, instead of a photocopy of it.',
         page: true
       }),
-      N('yesE', 0, 11, 'step', 'Shortcut added to site-packages', '__editable__ … .pth', null, {
+      N('yesE', 0, 12, 'step', 'Shortcut added to site-packages', '__editable__ … .pth', null, {
         tip: 'site-packages now points to src\\.',
         what: 'site-packages now holds a small text file ending in <code>.pth</code> that points to <code>src\\</code>. Python reads it at startup. Nothing is copied, so your edits take effect immediately.',
         makes: ['<code>__editable__.moneycontrol_automation-0.1.0.pth</code>'],
         like: 'A desktop shortcut: open it and you\'re in the real folder.',
         page: true
       }),
-      N('noE', 1, 10, 'step', 'Not yet (your setup now)', 'pytest uses pythonpath = ["src"]', null, {
+      N('noE', 1, 11, 'step', 'Not yet (your setup now)', 'pytest uses pythonpath = ["src"]', null, {
         tip: 'You haven\'t run it, and that\'s fine for now.',
         what: 'You haven\'t run it, and that\'s fine for now: pytest already finds <code>src\\</code> through pyproject.toml. You\'ll want it once <code>main.py</code> (file #26) exists.',
         page: true
       }),
-      N('next', 0, 12, 'step', 'Next: logger.py', 'logger.py · file #8', 8, {
-        tip: 'The next file to build: the program\'s diary.',
-        what: 'The next file in the one-at-a-time gate. It gives the program a diary: lines on the screen, and the same lines with dates and times in <code>logs\\automation.log</code>.',
-        like: 'A diary: it writes down what happened and when, so you can check later.',
+      N('next', 0, 13, 'step', 'Next: config_loader.py', 'config_loader.py · file #9', 9, {
+        tip: 'The next file to build: it reads and checks the settings.',
+        what: 'The next file in the one-at-a-time gate. It reads <code>config\\config.json</code> and checks every setting before the browser opens, so a wrong setting stops the run early with a clear <code>ConfigError</code>.',
+        like: 'Checking a TV\'s settings menu before you start watching.',
         guide: 'sec-roadmap'
       }),
-      N('planned', 0, 13, 'term', 'Files #9 – #28', '20 files to go, one at a time', 9, {
+      N('planned', 0, 14, 'term', 'Files #10 – #28', '19 files to go, one at a time', 10, {
         tip: 'The rest of the roadmap.',
-        what: 'config_loader, price_parser, browser, scraper, the targets file, the Excel handler, notifications, the three scenarios, main.py, tests and the README. Each one is built, checked, explained and quizzed, one at a time.',
+        what: 'price_parser, browser, scraper, the targets file, the Excel handler, notifications, the three scenarios, main.py, tests and the README. Each one is built, checked, explained and quizzed, one at a time.',
         guide: 'sec-roadmap'
       })
     ],
@@ -460,15 +467,16 @@
       E('pyproject', 'config', 'down', null, 'With the ID card written, the settings file comes next.'),
       E('config', 'init', 'down', null, 'Settings ready. Now create the code folder and mark it as a package.'),
       E('init', 'exc', 'down', null, 'The package exists. The first real module defines its warning lights.'),
-      E('exc', 'installE', 'down', null, 'Files #1 to #7 are in place. There\'s one optional step.'),
+      E('exc', 'logger', 'down', null, 'The warning lights exist. Next comes the diary, which writes down everything that happens.'),
+      E('logger', 'installE', 'down', null, 'Files #1 to #8 are in place. There\'s one optional step.'),
       E('installE', 'yesE', 'down', 'Yes', 'Add the shortcut to site-packages.'),
       E('installE', 'noE', 'right', 'No', 'Skip it for now. This is your current setup.'),
       E('yesE', 'next', 'down', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
       E('noE', 'next', 'downLeft', null, 'Setup complete. Back to the one-file-at-a-time gate.'),
-      E('next', 'planned', 'down', null, 'After logger.py, the rest of the roadmap, still one file at a time.')
+      E('next', 'planned', 'down', null, 'After config_loader.py, the rest of the roadmap, still one file at a time.')
     ],
     scenarios: [
-      { id: 'now', name: 'Your setup (as it is now)', desc: 'Everything you\'ve built so far, files #1 to #7. You haven\'t run pip install -e . yet.' },
+      { id: 'now', name: 'Your setup (as it is now)', desc: 'Everything you\'ve built so far, files #1 to #8. You haven\'t run pip install -e . yet.' },
       { id: 'withE', name: 'With pip install -e .', desc: 'The same setup, plus the optional shortcut. Watch the project folder panel change.' }
     ],
     demos: { installE: { Yes: 'withE', No: 'now' } },
@@ -494,6 +502,7 @@
     step('config', { note: 'Wrote the settings: 3 stocks, 5 selectors, timings and file paths.', adds: ['cfg'], log: ['config\\config.json saved'] });
     step('init', { note: 'Created the code folder and its door label.', adds: ['src', 'init'], log: ['src\\moneycontrol_automation\\__init__.py saved'] });
     step('exc', { note: 'Added the 11 named errors.', adds: ['exc'], log: ['src\\moneycontrol_automation\\exceptions.py saved'] });
+    step('logger', { note: 'Added the diary. Once a run starts, it writes to the screen and to logs\\automation.log.', adds: ['logger'], log: ['src\\moneycontrol_automation\\logger.py saved'] });
     if (s.id === 'withE') {
       step('installE', { branch: 'Yes', note: 'You decided to add the shortcut.' });
       step('yesE', { key: true, note: 'A .pth shortcut now points to src\\. Look at site-packages in the folder panel.', adds: ['pth'], log: ['> .venv\\Scripts\\python.exe -m pip install -e .', 'Successfully installed moneycontrol-automation-0.1.0'] });
@@ -501,8 +510,8 @@
       step('installE', { branch: 'No', note: 'Skipped for now.' });
       step('noE', { key: true, note: 'Nothing changes in site-packages. pytest still finds src\\ through pyproject.toml.', log: ['(pip install -e . not run, which is fine for now)'] });
     }
-    step('next', { note: 'Your gate: file #8, logger.py, is next.' });
-    step('planned', { end: 'finished', tone: 'ok', note: '20 more files to go, one at a time.' });
+    step('next', { note: 'Your gate: file #9, config_loader.py, is next.' });
+    step('planned', { end: 'finished', tone: 'ok', note: '19 more files to go, one at a time.' });
     return S;
   }
 
@@ -522,7 +531,8 @@
     { id: 'cfg', d: 1, t: 'config\\config.json', tag: '#5' },
     { id: 'src', d: 1, t: 'src\\moneycontrol_automation\\' },
     { id: 'init', d: 2, t: '__init__.py', tag: '#6' },
-    { id: 'exc', d: 2, t: 'exceptions.py', tag: '#7' }
+    { id: 'exc', d: 2, t: 'exceptions.py', tag: '#7' },
+    { id: 'logger', d: 2, t: 'logger.py', tag: '#8' }
   ];
 
   /* ===================================================================
@@ -565,10 +575,10 @@
       }),
       N('logger', 0, 3, 'step', 'Open the diary (logger)', 'logger.py · file #8', 8, {
         tip: 'From here on, every important moment is written down.',
-        what: 'Sets up logging first, so that even a settings error gets recorded. Lines go to the screen and, with dates and times, to <code>logs\\automation.log</code>.',
-        makes: ['Lines on the screen', '<code>logs\\automation.log</code> (starts a fresh file when it gets too big)'],
-        like: 'A diary: it writes down what happened and when, so you can check later.',
-        guide: 'sec-roadmap'
+        what: 'Sets up logging first, with the defaults (level INFO, <code>logs\\automation.log</code>), so that even a settings error gets recorded. Each line goes to the screen and, with the date and the name of the file that wrote it, to <code>logs\\automation.log</code>. New lines are added to the end, so earlier runs stay in the file.',
+        makes: ['Lines on the screen, e.g. <code>10:15:00 INFO    Run … started</code>', '<code>logs\\automation.log</code>: a fresh file starts at about 1 MB, and the 3 newest old files are kept'],
+        like: 'A shop\'s CCTV: a live view on the monitor (the screen) and a recording you can rewind later (the log file).',
+        guide: 'art-08'
       }),
       N('config', 0, 4, 'step', 'Load the settings', 'config_loader.py · file #9', 9, {
         tip: 'Reads config.json.',
